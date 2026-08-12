@@ -142,7 +142,10 @@ export class MailService implements OnModuleInit {
         `${line}\n` +
         `  Gui toi : ${mail.to}\n` +
         `  Tieu de : ${mail.subject}\n` +
-        `\n  MO LIEN KET NAY TRONG TRINH DUYET:\n\n  ${mail.link}\n` +
+        `\n  LIEN KET (mo trong trinh duyet khi frontend da co trang):\n` +
+        `  ${mail.link}\n` +
+        `\n  TOKEN (dan vao o "token" khi thu bang Swagger):\n` +
+        `  ${this.extractToken(mail.link) ?? '(khong tach duoc)'}\n` +
         `${line}\n\n`,
     );
 
@@ -167,7 +170,15 @@ export class MailService implements OnModuleInit {
       const dir = join(process.cwd(), '.mail-outbox');
       mkdirSync(dir, { recursive: true });
 
-      const record = { ...mail, sentAt: new Date().toISOString() };
+      const record = {
+        to: mail.to,
+        subject: mail.subject,
+        /** Dán trường này vào ô "token" của Swagger */
+        token: this.extractToken(mail.link),
+        /** Mở trong trình duyệt khi frontend đã có trang tương ứng */
+        link: mail.link,
+        sentAt: new Date().toISOString(),
+      };
       writeFileSync(
         join(dir, 'latest.json'),
         JSON.stringify(record, null, 2),
@@ -182,6 +193,15 @@ export class MailService implements OnModuleInit {
       this.logger.warn(
         `Không ghi được vào .mail-outbox: ${e instanceof Error ? e.message : String(e)}`,
       );
+    }
+  }
+
+  /** Tách phần token ra khỏi đường link, để copy-dán thẳng vào Swagger */
+  private extractToken(link: string): string | null {
+    try {
+      return new URL(link).searchParams.get('token');
+    } catch {
+      return null;
     }
   }
 
