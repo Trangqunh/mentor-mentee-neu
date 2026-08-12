@@ -75,3 +75,8 @@ desktop.ini
 tmp/
 temp/
 _tmp_*/
+# File nháp nội dung commit và các file tạm khác bắt đầu bằng dấu gạch dưới
+_commit_msg.txt
+_*.log
+_*.js
+_*.txt
