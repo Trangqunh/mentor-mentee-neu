@@ -1,0 +1,681 @@
+// ---------------------------------------------------------------------------
+// Website kết nối Mentor – Mentee cho sinh viên NEU
+// Prisma schema · PostgreSQL (Neon)
+//
+// Quy ước (QĐ-14):
+//   - Model: PascalCase số ít      → @@map sang snake_case số nhiều
+//   - Thuộc tính: camelCase        → @map sang snake_case
+//   - Mọi mốc thời gian: timestamptz (UTC), hiển thị theo Asia/Ho_Chi_Minh (BR-78)
+//
+// Tham chiếu: docs/02-dac-ta-nghiep-vu.md (các mã BR-xx)
+//             docs/03-thiet-ke-du-lieu.md (mô tả bảng, bảng đối chiếu Anh–Việt)
+//
+// LƯU Ý: Ràng buộc EXCLUDE và các index đặc biệt không khai báo được trong
+// Prisma schema. Chúng nằm trong file migration dạng SQL thủ công —
+// xem mục 6 của docs/03-thiet-ke-du-lieu.md
+// ---------------------------------------------------------------------------
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs" // NestJS dùng CommonJS
+}
+
+// Prisma 7 không còn nhận `url` và `directUrl` trong khối datasource.
+//   - Chuỗi kết nối cho migrate  → khai ở `prisma.config.ts` (dùng DIRECT_URL)
+//   - Chuỗi kết nối lúc chạy     → truyền qua driver adapter khi khởi tạo
+//                                  PrismaClient (dùng DATABASE_URL qua pooler)
+datasource db {
+  provider = "postgresql"
+}
+
+// ===========================================================================
+// ENUM
+// ===========================================================================
+
+enum Role {
+  MENTEE
+  MENTOR
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  LOCKED
+}
+
+/// 5 nhóm mentor của đề tài (QĐ-07)
+enum MentorType {
+  STUDENT // Sinh viên NEU
+  ALUMNI // Cựu sinh viên NEU
+  LECTURER // Giảng viên trong trường
+  PROFESSIONAL // Người đi làm
+  ENTERPRISE_PARTNER // Đối tác doanh nghiệp của trường
+}
+
+/// Vòng đời hồ sơ mentor. DRAFT và PENDING tồn tại trước khi đơn được duyệt,
+/// vì BR-14 buộc người dùng phải khai xong hồ sơ mentor mới được gửi đơn.
+enum MentorStatus {
+  DRAFT // Đang khai hồ sơ, chưa gửi đơn
+  PENDING // Đã gửi đơn, chờ Admin xét
+  ACTIVE // Đang hoạt động, hiện trong tìm kiếm
+  SUSPENDED // Admin tạm ngưng (BR-71)
+  REVOKED // Admin thu hồi vai trò Mentor
+}
+
+enum ExperienceType {
+  EDUCATION // Kinh nghiệm học tập
+  WORK // Kinh nghiệm làm việc
+  INTERNSHIP // Kinh nghiệm thực tập
+}
+
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Hình thức buổi mentoring (QĐ-05)
+enum SessionMode {
+  ONLINE
+  OFFLINE
+}
+
+/// Hình thức mentor nhận
+enum AcceptedMode {
+  ONLINE
+  OFFLINE
+  BOTH
+}
+
+/// Vòng đời buổi mentoring — xem sơ đồ tại mục 5.1 của 02-dac-ta-nghiep-vu.md
+enum SessionStatus {
+  PENDING // Chờ mentor xác nhận
+  CONFIRMED // Đã xác nhận
+  RESCHEDULE_PROPOSED // Mentor đề xuất giờ khác (BR-46)
+  COMPLETED // Đã hoàn thành
+  CANCELLED // Đã hủy
+  REJECTED // Mentor từ chối
+  EXPIRED // Hết hạn do mentor không phản hồi (BR-45)
+  NO_SHOW // Một bên không tham gia (BR-54)
+}
+
+/// Ai thực hiện việc hủy (BR-49, BR-72)
+enum ActorRole {
+  MENTEE
+  MENTOR
+  ADMIN
+  SYSTEM
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+/// 7 mốc thông báo in-app (BR-75, mục 8 của 02-dac-ta-nghiep-vu.md)
+enum NotificationType {
+  NEW_REQUEST // N-01 Mentor: có yêu cầu mới
+  REQUEST_CONFIRMED // N-02 Mentee: được xác nhận
+  REQUEST_REJECTED // N-03 Mentee: bị từ chối
+  RESCHEDULE_PROPOSED // N-04 Mentee: mentor đề xuất giờ khác
+  SESSION_CANCELLED // N-05 Bên còn lại: buổi bị hủy
+  SESSION_COMPLETED // N-06 Cả hai: buổi đã hoàn thành
+  APPLICATION_REVIEWED // N-07 Người gửi đơn: đơn được duyệt/từ chối
+}
+
+// ===========================================================================
+// NHÓM 1 · TÀI KHOẢN VÀ XÁC THỰC
+// ===========================================================================
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  /// Luôn lưu ở dạng chữ thường để so sánh không phân biệt hoa/thường (BR-01)
+  email        String     @unique
+  passwordHash String     @map("password_hash")
+  fullName     String     @map("full_name")
+  avatarUrl    String?    @map("avatar_url")
+  phone        String?
+  status       UserStatus @default(ACTIVE)
+
+  /// Null nghĩa là chưa xác thực email (BR-03)
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz
+
+  /// Chặn đăng nhập tạm thời sau 5 lần sai mật khẩu (BR-05)
+  failedLoginCount Int       @default(0) @map("failed_login_count")
+  loginLockedUntil DateTime? @map("login_locked_until") @db.Timestamptz
+
+  /// Vết khóa tài khoản của Admin (BR-70, BR-74)
+  lockedAt     DateTime? @map("locked_at") @db.Timestamptz
+  lockedById   String?   @map("locked_by_id") @db.Uuid
+  lockedReason String?   @map("locked_reason")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  roles         UserRole[]
+  authTokens    AuthToken[]
+  refreshTokens RefreshToken[]
+  menteeProfile MenteeProfile?
+  mentorProfile MentorProfile?
+  notifications Notification[]
+
+  lockedBy     User?  @relation("UserLockedBy", fields: [lockedById], references: [id], onDelete: SetNull)
+  lockedOthers User[] @relation("UserLockedBy")
+
+  applications        MentorApplication[] @relation("ApplicationOwner")
+  reviewedApplication MentorApplication[] @relation("ApplicationReviewer")
+
+  mentorSessions MentoringSession[] @relation("SessionMentor")
+  menteeSessions MentoringSession[] @relation("SessionMentee")
+  cancelled      MentoringSession[] @relation("SessionCancelledBy")
+
+  reviewsWritten  Review[] @relation("ReviewMentee")
+  reviewsReceived Review[] @relation("ReviewMentor")
+  reviewsHidden   Review[] @relation("ReviewHiddenBy")
+
+  mentorHolds   SlotHold[]      @relation("HoldMentor")
+  menteeHolds   SlotHold[]      @relation("HoldMentee")
+  statusChanged MentorProfile[] @relation("MentorStatusChangedBy")
+
+  @@index([status])
+  @@map("users")
+}
+
+/// Một người dùng có thể vừa là Mentee vừa là Mentor (BR-02, BR-06)
+model UserRole {
+  userId    String   @map("user_id") @db.Uuid
+  role      Role
+  grantedAt DateTime @default(now()) @map("granted_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, role])
+  @@map("user_roles")
+}
+
+/// Token xác thực email và token đặt lại mật khẩu (BR-03, BR-04)
+model AuthToken {
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @map("user_id") @db.Uuid
+  type      AuthTokenType
+  /// Chỉ lưu bản băm, không lưu token gốc
+  tokenHash String        @unique @map("token_hash")
+  expiresAt DateTime      @map("expires_at") @db.Timestamptz
+  usedAt    DateTime?     @map("used_at") @db.Timestamptz
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@index([expiresAt])
+  @@map("auth_tokens")
+}
+
+/// Refresh token quay vòng, hiệu lực 7 ngày (BR-08)
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz
+  userAgent String?   @map("user_agent")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+// ===========================================================================
+// NHÓM 2 · DANH MỤC HỆ THỐNG (Admin quản lý — A-07)
+// ===========================================================================
+
+/// Lĩnh vực mentoring: Ngân hàng, Marketing, Nhân sự, Phân tích dữ liệu…
+model Field {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  slug      String   @unique
+  /// false = đã ngưng sử dụng, không chọn mới và không hiện trong bộ lọc (BR-18, BR-19)
+  isActive  Boolean  @default(true) @map("is_active")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  mentorFields    MentorField[]
+  menteeInterests MenteeInterest[]
+  mentorTopics    MentorTopic[]
+
+  @@index([isActive])
+  @@map("fields")
+}
+
+model Skill {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  slug      String   @unique
+  isActive  Boolean  @default(true) @map("is_active")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  mentorSkills MentorSkill[]
+  menteeSkills MenteeSkill[]
+
+  @@index([isActive])
+  @@map("skills")
+}
+
+/// Chuyên ngành của NEU
+model Major {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  slug      String   @unique
+  isActive  Boolean  @default(true) @map("is_active")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  menteeProfiles MenteeProfile[]
+  mentorProfiles MentorProfile[]
+
+  @@index([isActive])
+  @@map("majors")
+}
+
+// ===========================================================================
+// NHÓM 3 · HỒ SƠ
+// ===========================================================================
+
+model MenteeProfile {
+  userId String @id @map("user_id") @db.Uuid
+
+  /// Khóa và chuyên ngành không bắt buộc, không xác thực (QĐ-08, BR-13)
+  cohortYear Int?    @map("cohort_year")
+  majorId    String? @map("major_id") @db.Uuid
+  bio        String?
+  goals      String?
+
+  /// Cột tính sẵn, tăng khi buổi chuyển COMPLETED (BR-55)
+  completedSessionCount Int @default(0) @map("completed_session_count")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  major     Major?           @relation(fields: [majorId], references: [id], onDelete: SetNull)
+  interests MenteeInterest[]
+  skills    MenteeSkill[]
+
+  @@map("mentee_profiles")
+}
+
+model MentorProfile {
+  userId String @id @map("user_id") @db.Uuid
+
+  mentorType      MentorType @map("mentor_type")
+  /// Tiêu đề nghề nghiệp, ví dụ "Business Analyst tại VPBank"
+  headline        String?
+  bio             String?
+  yearsExperience Int        @default(0) @map("years_experience")
+  currentPosition String?    @map("current_position")
+  company         String?
+  majorId         String?    @map("major_id") @db.Uuid
+  cohortYear      Int?       @map("cohort_year")
+
+  status MentorStatus @default(DRAFT)
+
+  /// Vết đổi trạng thái của Admin (BR-71, BR-74)
+  statusChangedAt   DateTime? @map("status_changed_at") @db.Timestamptz
+  statusChangedById String?   @map("status_changed_by_id") @db.Uuid
+  statusReason      String?   @map("status_reason")
+  approvedAt        DateTime? @map("approved_at") @db.Timestamptz
+
+  // --- Cấu hình nhận lịch (UC-14) ---
+  /// Một thời lượng cố định cho mọi buổi: 30, 45 hoặc 60 phút (BR-25)
+  sessionDurationMinutes Int          @default(60) @map("session_duration_minutes")
+  acceptedMode           AcceptedMode @default(ONLINE) @map("accepted_mode")
+  /// Bắt buộc có nếu nhận ONLINE (BR-32)
+  defaultMeetingUrl      String?      @map("default_meeting_url")
+  /// Bắt buộc có nếu nhận OFFLINE (BR-32)
+  defaultLocation        String?      @map("default_location")
+  /// Bật thì buổi hẹn vào CONFIRMED ngay, không cần mentor duyệt (QĐ-02, BR-40)
+  autoConfirm            Boolean      @default(false) @map("auto_confirm")
+
+  // --- Cột tính sẵn, phục vụ lọc và sắp xếp (BR-21, BR-23, BR-62) ---
+  ratingAvg             Decimal? @map("rating_avg") @db.Decimal(3, 2)
+  ratingCount           Int      @default(0) @map("rating_count")
+  completedSessionCount Int      @default(0) @map("completed_session_count")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  user            User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  major           Major?                  @relation(fields: [majorId], references: [id], onDelete: SetNull)
+  statusChangedBy User?                   @relation("MentorStatusChangedBy", fields: [statusChangedById], references: [id], onDelete: SetNull)
+  experiences     MentorExperience[]
+  topics          MentorTopic[]
+  fields          MentorField[]
+  skills          MentorSkill[]
+  availability    AvailabilityRule[]
+  exceptions      AvailabilityException[]
+
+  @@index([status])
+  @@index([mentorType])
+  @@index([status, ratingAvg(sort: Desc)])
+  @@map("mentor_profiles")
+}
+
+model MentorExperience {
+  id           String         @id @default(uuid()) @db.Uuid
+  mentorId     String         @map("mentor_id") @db.Uuid
+  type         ExperienceType
+  organization String
+  title        String
+  startDate    DateTime       @map("start_date") @db.Date
+  /// Null nghĩa là đang làm hoặc đang học (BR-15)
+  endDate      DateTime?      @map("end_date") @db.Date
+  description  String?
+  sortOrder    Int            @default(0) @map("sort_order")
+
+  mentor MentorProfile @relation(fields: [mentorId], references: [userId], onDelete: Cascade)
+
+  @@index([mentorId, type])
+  @@map("mentor_experiences")
+}
+
+/// "Nội dung tôi có thể hỗ trợ" — tối đa 10 mục mỗi mentor (BR-16)
+model MentorTopic {
+  id          String   @id @default(uuid()) @db.Uuid
+  mentorId    String   @map("mentor_id") @db.Uuid
+  fieldId     String?  @map("field_id") @db.Uuid
+  title       String
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  mentor   MentorProfile      @relation(fields: [mentorId], references: [userId], onDelete: Cascade)
+  field    Field?             @relation(fields: [fieldId], references: [id], onDelete: SetNull)
+  sessions MentoringSession[]
+
+  @@index([mentorId])
+  @@map("mentor_topics")
+}
+
+// --- Bảng nối nhiều-nhiều ---
+
+model MentorField {
+  mentorId String @map("mentor_id") @db.Uuid
+  fieldId  String @map("field_id") @db.Uuid
+
+  mentor MentorProfile @relation(fields: [mentorId], references: [userId], onDelete: Cascade)
+  field  Field         @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+
+  @@id([mentorId, fieldId])
+  @@index([fieldId])
+  @@map("mentor_fields")
+}
+
+model MentorSkill {
+  mentorId String @map("mentor_id") @db.Uuid
+  skillId  String @map("skill_id") @db.Uuid
+
+  mentor MentorProfile @relation(fields: [mentorId], references: [userId], onDelete: Cascade)
+  skill  Skill         @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([mentorId, skillId])
+  @@index([skillId])
+  @@map("mentor_skills")
+}
+
+model MenteeInterest {
+  menteeId String @map("mentee_id") @db.Uuid
+  fieldId  String @map("field_id") @db.Uuid
+
+  mentee MenteeProfile @relation(fields: [menteeId], references: [userId], onDelete: Cascade)
+  field  Field         @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+
+  @@id([menteeId, fieldId])
+  @@map("mentee_interests")
+}
+
+model MenteeSkill {
+  menteeId String @map("mentee_id") @db.Uuid
+  skillId  String @map("skill_id") @db.Uuid
+
+  mentee MenteeProfile @relation(fields: [menteeId], references: [userId], onDelete: Cascade)
+  skill  Skill         @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([menteeId, skillId])
+  @@map("mentee_skills")
+}
+
+// ===========================================================================
+// NHÓM 4 · ĐƠN ĐĂNG KÝ LÀM MENTOR (UC-26, UC-27)
+// ===========================================================================
+
+model MentorApplication {
+  id     String            @id @default(uuid()) @db.Uuid
+  userId String            @map("user_id") @db.Uuid
+  status ApplicationStatus @default(PENDING)
+
+  /// Lý do muốn trở thành Mentor, do người gửi nhập
+  motivation String
+
+  /// Bản chụp hồ sơ tại thời điểm gửi đơn. Admin xét dựa trên bản này,
+  /// kể cả khi người dùng sửa hồ sơ sau đó (BR-66)
+  profileSnapshot Json @map("profile_snapshot")
+
+  submittedAt  DateTime  @default(now()) @map("submitted_at") @db.Timestamptz
+  reviewedById String?   @map("reviewed_by_id") @db.Uuid
+  reviewedAt   DateTime? @map("reviewed_at") @db.Timestamptz
+  rejectReason String?   @map("reject_reason")
+  /// Mốc được gửi đơn lại: thời điểm bị từ chối + 7 ngày (BR-67)
+  canReapplyAt DateTime? @map("can_reapply_at") @db.Timestamptz
+
+  user       User  @relation("ApplicationOwner", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("ApplicationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, submittedAt])
+  @@index([userId])
+  @@map("mentor_applications")
+}
+
+// ===========================================================================
+// NHÓM 5 · LỊCH RẢNH (UC-14, UC-15)
+// ===========================================================================
+
+/// Khung giờ rảnh lặp theo tuần.
+/// Giờ lưu dạng SỐ PHÚT TÍNH TỪ NỬA ĐÊM theo giờ Việt Nam, ví dụ 19:00 = 1140.
+/// Cách này tránh mọi nhập nhằng về múi giờ khi ghép ngày với giờ (BR-24).
+model AvailabilityRule {
+  id          String @id @default(uuid()) @db.Uuid
+  mentorId    String @map("mentor_id") @db.Uuid
+  /// 0 = Chủ nhật, 1 = Thứ hai, … 6 = Thứ bảy (khớp với Date.getDay của JS)
+  weekday     Int
+  /// Số phút từ nửa đêm, 0…1440
+  startMinute Int    @map("start_minute")
+  endMinute   Int    @map("end_minute")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  mentor MentorProfile @relation(fields: [mentorId], references: [userId], onDelete: Cascade)
+
+  @@index([mentorId, weekday])
+  @@map("availability_rules")
+}
+
+/// Ngoại lệ nghỉ, theo một ngày hoặc một khoảng ngày (BR-30)
+model AvailabilityException {
+  id        String   @id @default(uuid()) @db.Uuid
+  mentorId  String   @map("mentor_id") @db.Uuid
+  startDate DateTime @map("start_date") @db.Date
+  endDate   DateTime @map("end_date") @db.Date
+  reason    String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  mentor MentorProfile @relation(fields: [mentorId], references: [userId], onDelete: Cascade)
+
+  @@index([mentorId, startDate, endDate])
+  @@map("availability_exceptions")
+}
+
+/// Giữ chỗ 10 phút trong lúc mentee điền form (QĐ-10, BR-36)
+/// Ràng buộc EXCLUDE chống hai mentee giữ cùng một khung giờ nằm trong migration SQL.
+model SlotHold {
+  id        String   @id @default(uuid()) @db.Uuid
+  mentorId  String   @map("mentor_id") @db.Uuid
+  /// Mỗi mentee chỉ giữ được một slot tại một thời điểm (BR-36b)
+  menteeId  String   @unique @map("mentee_id") @db.Uuid
+  startAt   DateTime @map("start_at") @db.Timestamptz
+  endAt     DateTime @map("end_at") @db.Timestamptz
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  mentor User @relation("HoldMentor", fields: [mentorId], references: [id], onDelete: Cascade)
+  mentee User @relation("HoldMentee", fields: [menteeId], references: [id], onDelete: Cascade)
+
+  @@index([mentorId, expiresAt])
+  @@index([expiresAt])
+  @@map("slot_holds")
+}
+
+// ===========================================================================
+// NHÓM 6 · BUỔI MENTORING (UC-16 … UC-23)
+// ===========================================================================
+
+model MentoringSession {
+  id       String @id @default(uuid()) @db.Uuid
+  mentorId String @map("mentor_id") @db.Uuid
+  menteeId String @map("mentee_id") @db.Uuid
+
+  // --- Nội dung yêu cầu (UC-16 bước 1 và bước 3) ---
+  /// Null khi mentee chọn "Chủ đề khác" (BR-38)
+  topicId        String? @map("topic_id") @db.Uuid
+  /// Luôn có: tên chủ đề mentee tự nhập, hoặc bản sao tiêu đề chủ đề của mentor
+  topicText      String  @map("topic_text")
+  goal           String
+  supportContent String  @map("support_content")
+  menteeMessage  String? @map("mentee_message")
+
+  // --- Thời gian và hình thức ---
+  startAt         DateTime @map("start_at") @db.Timestamptz
+  endAt           DateTime @map("end_at") @db.Timestamptz
+  /// Lưu riêng, không tham chiếu cấu hình hiện tại của mentor (BR-32b)
+  durationMinutes Int      @map("duration_minutes")
+
+  mode       SessionMode
+  meetingUrl String?     @map("meeting_url")
+  location   String?
+
+  status        SessionStatus @default(PENDING)
+  /// true nếu buổi được xác nhận tự động do mentor bật autoConfirm (BR-40)
+  autoConfirmed Boolean       @default(false) @map("auto_confirmed")
+
+  // --- Vết xác nhận (UC-17) ---
+  confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz
+  /// Ghi chú mentor gửi kèm cho mentee khi xác nhận
+  mentorNote  String?   @map("mentor_note")
+
+  // --- Vết từ chối (UC-18) ---
+  rejectedAt   DateTime? @map("rejected_at") @db.Timestamptz
+  rejectReason String?   @map("reject_reason")
+
+  // --- Vết hết hạn (BR-45) ---
+  expiredAt DateTime? @map("expired_at") @db.Timestamptz
+
+  // --- Đề xuất giờ khác (UC-19, UC-20, BR-46) ---
+  proposedStartAt   DateTime? @map("proposed_start_at") @db.Timestamptz
+  proposedEndAt     DateTime? @map("proposed_end_at") @db.Timestamptz
+  proposalExpiresAt DateTime? @map("proposal_expires_at") @db.Timestamptz
+  proposalNote      String?   @map("proposal_note")
+
+  // --- Vết hủy (UC-22, BR-49) ---
+  cancelledAt       DateTime?  @map("cancelled_at") @db.Timestamptz
+  cancelledByUserId String?    @map("cancelled_by_user_id") @db.Uuid
+  cancelledByRole   ActorRole? @map("cancelled_by_role")
+  cancelReason      String?    @map("cancel_reason")
+
+  // --- Kết thúc (UC-23) ---
+  completedAt       DateTime? @map("completed_at") @db.Timestamptz
+  noShowReason      String?   @map("no_show_reason")
+  /// Ghi chú riêng của mentor, chỉ mentor đó và Admin xem được (BR-63)
+  mentorPrivateNote String?   @map("mentor_private_note")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  mentor      User         @relation("SessionMentor", fields: [mentorId], references: [id], onDelete: Cascade)
+  mentee      User         @relation("SessionMentee", fields: [menteeId], references: [id], onDelete: Cascade)
+  cancelledBy User?        @relation("SessionCancelledBy", fields: [cancelledByUserId], references: [id], onDelete: SetNull)
+  topic       MentorTopic? @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  review      Review?
+
+  @@index([mentorId, status])
+  @@index([menteeId, status])
+  @@index([status, startAt])
+  @@index([startAt])
+  @@map("mentoring_sessions")
+}
+
+// ===========================================================================
+// NHÓM 7 · ĐÁNH GIÁ (UC-24)
+// ===========================================================================
+
+model Review {
+  id        String @id @default(uuid()) @db.Uuid
+  /// Mỗi buổi tối đa một đánh giá (BR-58)
+  sessionId String @unique @map("session_id") @db.Uuid
+  mentorId  String @map("mentor_id") @db.Uuid
+  menteeId  String @map("mentee_id") @db.Uuid
+
+  /// Số nguyên 1…5 (BR-59) — ràng buộc CHECK nằm trong migration SQL
+  rating  Int
+  comment String?
+
+  /// Sửa được trong 24 giờ đầu (BR-60)
+  editableUntil DateTime @map("editable_until") @db.Timestamptz
+
+  /// Ẩn mềm: không hiện công khai, không tính vào điểm trung bình (BR-61)
+  isHidden     Boolean   @default(false) @map("is_hidden")
+  hiddenAt     DateTime? @map("hidden_at") @db.Timestamptz
+  hiddenById   String?   @map("hidden_by_id") @db.Uuid
+  hiddenReason String?   @map("hidden_reason")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  session  MentoringSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  mentor   User             @relation("ReviewMentor", fields: [mentorId], references: [id], onDelete: Cascade)
+  mentee   User             @relation("ReviewMentee", fields: [menteeId], references: [id], onDelete: Cascade)
+  hiddenBy User?            @relation("ReviewHiddenBy", fields: [hiddenById], references: [id], onDelete: SetNull)
+
+  @@index([mentorId, isHidden, createdAt(sort: Desc)])
+  @@index([isHidden, rating])
+  @@map("reviews")
+}
+
+// ===========================================================================
+// NHÓM 8 · THÔNG BÁO (UC-32, BR-75)
+// ===========================================================================
+
+model Notification {
+  id      String           @id @default(uuid()) @db.Uuid
+  userId  String           @map("user_id") @db.Uuid
+  type    NotificationType
+  title   String
+  body    String?
+  /// Đường dẫn nội bộ để bấm vào là tới đúng chỗ, ví dụ /me/sessions/<id>
+  linkUrl String?          @map("link_url")
+  /// Dữ liệu kèm theo để dựng nội dung, ví dụ tên mentor, giờ hẹn
+  payload Json?
+  readAt  DateTime?        @map("read_at") @db.Timestamptz
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("notifications")
+}
