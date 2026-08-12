@@ -7,7 +7,9 @@ export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
     path: 'prisma/migrations',
-    seed: 'npx ts-node prisma/seed.ts',
+    // tsx (không phải ts-node) vì Prisma Client sinh ra dùng import kiểu
+    // `./internal/class.js`, ts-node không phân giải được sang file .ts
+    seed: 'npx tsx prisma/seed.ts',
   },
   datasource: {
     // Migration cần kết nối trực tiếp, không đi qua pooler của Neon
