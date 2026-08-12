@@ -1,26 +1,59 @@
 @import "tailwindcss";
 
+/* ==========================================================================
+   Bảng màu — lấy từ nhận diện của Đại học Kinh tế Quốc dân
+   Nguyên tắc: trắng làm nền chủ đạo, xanh dùng cho hành động và điều hướng,
+   vàng chỉ dùng nhỏ giọt để nhấn.
+   ========================================================================== */
+@theme {
+  /* Xanh NEU */
+  --color-neu-50: #eff6fd;
+  --color-neu-100: #e0edfa;
+  --color-neu-200: #bcd9f3;
+  --color-neu-300: #8dbfea;
+  --color-neu-400: #57a0dd;
+  --color-neu-500: #2f82cc;
+  --color-neu-600: #1263a5; /* màu chính: nút, liên kết */
+  --color-neu-700: #10528b;
+  --color-neu-800: #0b3d7b; /* thanh điều hướng, chân trang */
+  --color-neu-900: #0a2f5c;
+
+  /* Vàng nhấn — ngôi sao đánh giá, nhãn "Mới" */
+  --color-accent-50: #fff9e8;
+  --color-accent-100: #fdf0c4;
+  --color-accent-400: #f5c344;
+  --color-accent-500: #f2b01e;
+  --color-accent-600: #d3930b;
+
+  --font-sans:
+    var(--font-be-vietnam), ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  --radius-card: 0.875rem;
+}
+
 :root {
   --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --foreground: #1f2937;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Viền khi dùng bàn phím — cần cho khả năng truy cập */
+*:focus-visible {
+  outline: 2px solid var(--color-neu-600);
+  outline-offset: 2px;
+}
+
+/* Người dùng bật chế độ giảm chuyển động thì tắt hiệu ứng */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

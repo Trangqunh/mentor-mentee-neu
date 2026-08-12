@@ -1,0 +1,180 @@
+/**
+ * Lớp gọi API tới backend NestJS.
+ *
+ * Hai điểm cần biết:
+ *  - `credentials: 'include'` để trình duyệt gửi kèm cookie httpOnly chứa
+ *    refresh token (BR-08). Không có nó thì không gia hạn được phiên.
+ *  - Access token giữ trong bộ nhớ, không lưu localStorage. Mất khi tải lại
+ *    trang, nhưng lúc đó gọi /auth/refresh là lấy lại được. Cách này an toàn
+ *    hơn vì mã JavaScript độc hại không đọc được token từ localStorage.
+ */
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
+
+export interface ApiUser {
+  id: string;
+  email: string;
+  fullName: string;
+  avatarUrl: string | null;
+  roles: ('MENTEE' | 'MENTOR' | 'ADMIN')[];
+  emailVerified: boolean;
+}
+
+export interface AuthResult {
+  accessToken: string;
+  user: ApiUser;
+}
+
+/** Lỗi từ API, đã lấy sẵn thông báo tiếng Việt do backend trả về */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly fieldErrors?: string[],
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+let accessToken: string | null = null;
+
+export const tokenStore = {
+  get: () => accessToken,
+  set: (token: string | null) => {
+    accessToken = token;
+  },
+};
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  body?: unknown;
+  /** Đặt false cho các lượt gọi công khai, khỏi thử gia hạn phiên vô ích */
+  retryOnUnauthorized?: boolean;
+}
+
+async function request<T>(
+  path: string,
+  { method = 'GET', body, retryOnUnauthorized = true }: RequestOptions = {},
+): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  if (accessToken) headers.authorization = `Bearer ${accessToken}`;
+
+  const res = await fetch(`${API_URL}${path}`, {
+    method,
+    headers,
+    credentials: 'include',
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  // Access token hết hạn: thử gia hạn một lần rồi gọi lại
+  if (res.status === 401 && retryOnUnauthorized && path !== '/auth/refresh') {
+    const renewed = await tryRefresh();
+    if (renewed) {
+      return request<T>(path, { method, body, retryOnUnauthorized: false });
+    }
+  }
+
+  if (res.status === 204) return undefined as T;
+
+  const payload = await res.json().catch(() => null);
+
+  if (!res.ok) {
+    // NestJS trả `message` là chuỗi, hoặc mảng chuỗi khi lỗi kiểm tra dữ liệu
+    const raw = (payload as { message?: string | string[] } | null)?.message;
+    const list = Array.isArray(raw) ? raw : undefined;
+    const message =
+      list?.[0] ??
+      (typeof raw === 'string' ? raw : 'Không kết nối được tới hệ thống.');
+    throw new ApiError(message, res.status, list);
+  }
+
+  return payload as T;
+}
+
+async function tryRefresh(): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_URL}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as AuthResult;
+    accessToken = data.accessToken;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const api = {
+  // --- Xác thực -----------------------------------------------------------
+  register: (body: { email: string; password: string; fullName: string }) =>
+    request<AuthResult>('/auth/register', {
+      method: 'POST',
+      body,
+      retryOnUnauthorized: false,
+    }),
+
+  login: (body: { email: string; password: string }) =>
+    request<AuthResult>('/auth/login', {
+      method: 'POST',
+      body,
+      retryOnUnauthorized: false,
+    }),
+
+  logout: () =>
+    request<{ message: string }>('/auth/logout', {
+      method: 'POST',
+      retryOnUnauthorized: false,
+    }),
+
+  refresh: () =>
+    request<AuthResult>('/auth/refresh', {
+      method: 'POST',
+      retryOnUnauthorized: false,
+    }),
+
+  me: () => request<ApiUser>('/auth/me'),
+
+  verifyEmail: (token: string) =>
+    request<{ message: string }>('/auth/verify-email', {
+      method: 'POST',
+      body: { token },
+      retryOnUnauthorized: false,
+    }),
+
+  resendVerification: (email: string) =>
+    request<{ message: string }>('/auth/resend-verification', {
+      method: 'POST',
+      body: { email },
+      retryOnUnauthorized: false,
+    }),
+
+  forgotPassword: (email: string) =>
+    request<{ message: string }>('/auth/forgot-password', {
+      method: 'POST',
+      body: { email },
+      retryOnUnauthorized: false,
+    }),
+
+  resetPassword: (body: { token: string; password: string }) =>
+    request<{ message: string }>('/auth/reset-password', {
+      method: 'POST',
+      body,
+      retryOnUnauthorized: false,
+    }),
+
+  changePassword: (body: { currentPassword: string; newPassword: string }) =>
+    request<{ message: string }>('/auth/change-password', {
+      method: 'POST',
+      body,
+    }),
+
+  // --- Hệ thống -----------------------------------------------------------
+  health: () =>
+    request<{ status: string; database: string; tableCount: number }>(
+      '/health',
+      { retryOnUnauthorized: false },
+    ),
+};

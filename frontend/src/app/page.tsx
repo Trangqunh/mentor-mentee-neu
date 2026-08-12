@@ -1,69 +1,292 @@
-import Image from "next/image";
+import {
+  BriefcaseBusiness,
+  CalendarCheck,
+  GraduationCap,
+  Handshake,
+  Search,
+  Star,
+  UserRoundCheck,
+  Users,
+} from 'lucide-react';
+import { ButtonLink } from '@/components/ui/button';
+import { Badge, Card } from '@/components/ui/card';
 
-export default function Home() {
+/** 5 nhóm Mentor của hệ thống (QĐ-07) */
+const MENTOR_TYPES = [
+  {
+    icon: Users,
+    label: 'Sinh viên NEU',
+    desc: 'Anh chị khóa trên chia sẻ kinh nghiệm học tập và thi cử',
+  },
+  {
+    icon: GraduationCap,
+    label: 'Cựu sinh viên',
+    desc: 'Người đã tốt nghiệp, hiểu rõ chặng đường từ trường ra đi làm',
+  },
+  {
+    icon: UserRoundCheck,
+    label: 'Giảng viên',
+    desc: 'Định hướng học thuật, nghiên cứu khoa học, học bổng',
+  },
+  {
+    icon: BriefcaseBusiness,
+    label: 'Người đi làm',
+    desc: 'Kinh nghiệm thực tế trong ngành, lộ trình phát triển nghề',
+  },
+  {
+    icon: Handshake,
+    label: 'Đối tác doanh nghiệp',
+    desc: 'Doanh nghiệp hợp tác với trường, cơ hội thực tập và tuyển dụng',
+  },
+];
+
+/** Luồng đặt lịch — wizard 3 bước (M-09) */
+const STEPS = [
+  {
+    n: 1,
+    title: 'Tìm Mentor phù hợp',
+    desc: 'Lọc theo lĩnh vực, kỹ năng, chuyên ngành, loại mentor và điểm đánh giá.',
+  },
+  {
+    n: 2,
+    title: 'Chọn chủ đề và giờ hẹn',
+    desc: 'Xem lịch trống thật của Mentor, chọn khung giờ và hình thức gặp.',
+  },
+  {
+    n: 3,
+    title: 'Trao đổi và đánh giá',
+    desc: 'Gặp trực tuyến hoặc tại trường, sau buổi hẹn thì đánh giá Mentor.',
+  },
+];
+
+const FIELDS = [
+  'Định hướng nghề nghiệp',
+  'Tài chính - Ngân hàng',
+  'Kế toán - Kiểm toán',
+  'Marketing',
+  'Nhân sự',
+  'Phân tích dữ liệu',
+  'Business Analyst',
+  'Logistics - Chuỗi cung ứng',
+  'Khởi nghiệp',
+  'CV và phỏng vấn',
+  'Học bổng và du học',
+  'Tìm kiếm thực tập',
+];
+
+export default function HomePage() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <>
+      {/* ================= Phần mở đầu ================= */}
+      <section className="bg-gradient-to-b from-neu-800 to-neu-700 text-white">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 md:grid-cols-2 md:items-center md:py-24">
+          <div>
+            <Badge tone="yellow" className="bg-accent-500/20 text-accent-100">
+              Đại học Kinh tế Quốc dân
+            </Badge>
+
+            <h1 className="mt-4 text-3xl leading-tight font-bold tracking-tight md:text-[42px]">
+              Tìm người đồng hành cho
+              <span className="text-accent-400"> chặng đường phía trước</span>
+            </h1>
+
+            <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-neu-100 md:text-base">
+              Kết nối với sinh viên khóa trên, cựu sinh viên, giảng viên và người
+              đi làm để được hỗ trợ về học tập, kỹ năng và định hướng nghề nghiệp.
+              Hoàn toàn miễn phí.
+            </p>
+
+            <div className="mt-8 flex flex-wrap gap-3">
+              <ButtonLink
+                href="/mentors"
+                size="lg"
+                className="bg-white text-neu-700 hover:bg-neu-50"
+              >
+                <Search className="size-4.5" aria-hidden />
+                Tìm Mentor ngay
+              </ButtonLink>
+              <ButtonLink
+                href="/become-mentor"
+                size="lg"
+                variant="outline"
+                className="border-white/40 bg-transparent text-white hover:bg-white/10 hover:border-white"
+              >
+                Trở thành Mentor
+              </ButtonLink>
+            </div>
+
+            <p className="mt-6 text-sm text-neu-200">
+              Hôm nay bạn là Mentee. Mai này bạn có thể là Mentor.
+            </p>
+          </div>
+
+          {/* Thẻ mentor minh họa */}
+          <div className="relative hidden md:block">
+            <div className="absolute -top-6 -left-6 size-32 rounded-full bg-accent-500/20 blur-2xl" />
+            <Card className="relative p-6">
+              <div className="flex items-start gap-4">
+                <div className="grid size-14 shrink-0 place-items-center rounded-full bg-neu-100 text-lg font-bold text-neu-700">
+                  NA
+                </div>
+                <div className="min-w-0">
+                  <p className="font-semibold text-gray-900">Nguyễn Văn A</p>
+                  <p className="text-sm text-gray-600">
+                    Business Analyst tại VPBank
+                  </p>
+                  <div className="mt-1.5 flex items-center gap-1.5">
+                    <Star
+                      className="size-4 fill-accent-500 text-accent-500"
+                      aria-hidden
+                    />
+                    <span className="text-sm font-medium text-gray-900">4.9</span>
+                    <span className="text-sm text-gray-500">· 43 đánh giá</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 flex flex-wrap gap-1.5">
+                <Badge tone="blue">Cựu sinh viên</Badge>
+                <Badge>Business Analyst</Badge>
+                <Badge>SQL</Badge>
+              </div>
+
+              <div className="mt-5 space-y-2 border-t border-gray-100 pt-4">
+                <p className="text-xs font-semibold tracking-wide text-gray-500 uppercase">
+                  Lịch trống gần nhất
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {['Thứ 3 · 19:00', 'Thứ 3 · 20:00', 'Thứ 5 · 19:00'].map((s) => (
+                    <span
+                      key={s}
+                      className="rounded-lg border border-neu-200 bg-neu-50 px-2.5 py-1.5 text-xs font-medium text-neu-700"
+                    >
+                      {s}
+                    </span>
+                  ))}
+                </div>
+                <p className="pt-1 text-xs text-gray-500">
+                  Buổi 45 phút · Trực tuyến hoặc gặp tại trường
+                </p>
+              </div>
+            </Card>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= Cách hoạt động ================= */}
+      <section className="mx-auto max-w-6xl px-4 py-16">
+        <h2 className="text-center text-2xl font-bold text-gray-900 md:text-3xl">
+          Ba bước để có buổi mentoring
+        </h2>
+        <p className="mx-auto mt-3 max-w-xl text-center text-[15px] text-gray-600">
+          Không cần chờ đợi qua nhiều bước trung gian. Chọn giờ có sẵn trong lịch
+          của Mentor và gửi yêu cầu ngay.
+        </p>
+
+        <ol className="mt-10 grid gap-6 md:grid-cols-3">
+          {STEPS.map((step) => (
+            <li key={step.n}>
+              <Card className="h-full p-6">
+                <span className="grid size-10 place-items-center rounded-full bg-neu-600 text-[15px] font-bold text-white">
+                  {step.n}
+                </span>
+                <h3 className="mt-4 font-semibold text-gray-900">{step.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-gray-600">
+                  {step.desc}
+                </p>
+              </Card>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* ================= 5 nhóm Mentor ================= */}
+      <section className="bg-neu-50/60 py-16">
+        <div className="mx-auto max-w-6xl px-4">
+          <h2 className="text-center text-2xl font-bold text-gray-900 md:text-3xl">
+            Năm nhóm Mentor
+          </h2>
+          <p className="mx-auto mt-3 max-w-xl text-center text-[15px] text-gray-600">
+            Mỗi nhóm mang một góc nhìn khác nhau. Bạn chọn theo đúng thứ mình đang
+            cần.
           </p>
+
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {MENTOR_TYPES.map((type) => (
+              <Card key={type.label} className="p-5">
+                <span className="grid size-10 place-items-center rounded-lg bg-neu-100 text-neu-700">
+                  <type.icon className="size-5" aria-hidden />
+                </span>
+                <h3 className="mt-3.5 font-semibold text-gray-900">
+                  {type.label}
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-gray-600">
+                  {type.desc}
+                </p>
+              </Card>
+            ))}
+
+            <Card className="flex flex-col justify-center border-dashed bg-white/60 p-5">
+              <p className="text-sm leading-relaxed text-gray-600">
+                Bạn có kinh nghiệm muốn chia sẻ?
+              </p>
+              <ButtonLink
+                href="/become-mentor"
+                size="sm"
+                variant="secondary"
+                className="mt-3 self-start"
+              >
+                Đăng ký làm Mentor
+              </ButtonLink>
+            </Card>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </section>
+
+      {/* ================= Lĩnh vực ================= */}
+      <section className="mx-auto max-w-6xl px-4 py-16">
+        <h2 className="text-2xl font-bold text-gray-900 md:text-3xl">
+          Lĩnh vực mentoring
+        </h2>
+        <p className="mt-3 text-[15px] text-gray-600">
+          Chọn một lĩnh vực để xem danh sách Mentor.
+        </p>
+
+        <div className="mt-6 flex flex-wrap gap-2.5">
+          {FIELDS.map((field) => (
+            <span
+              key={field}
+              className="rounded-full border border-gray-200 bg-white px-4 py-2 text-sm text-gray-700 transition-colors hover:border-neu-300 hover:bg-neu-50 hover:text-neu-700"
+            >
+              {field}
+            </span>
+          ))}
         </div>
-      </main>
-    </div>
+      </section>
+
+      {/* ================= Kêu gọi hành động ================= */}
+      <section className="border-y border-neu-100 bg-neu-50">
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-6 px-4 py-14 text-center">
+          <span className="grid size-12 place-items-center rounded-xl bg-neu-600 text-white">
+            <CalendarCheck className="size-6" aria-hidden />
+          </span>
+          <h2 className="text-2xl font-bold text-gray-900 md:text-3xl">
+            Bắt đầu buổi mentoring đầu tiên
+          </h2>
+          <p className="max-w-lg text-[15px] text-gray-600">
+            Tạo tài khoản trong một phút, hoàn thiện hồ sơ, rồi chọn Mentor phù
+            hợp với mục tiêu của bạn.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <ButtonLink href="/register" size="lg">
+              Tạo tài khoản miễn phí
+            </ButtonLink>
+            <ButtonLink href="/mentors" size="lg" variant="outline">
+              Xem danh sách Mentor
+            </ButtonLink>
+          </div>
+        </div>
+      </section>
+    </>
   );
 }
