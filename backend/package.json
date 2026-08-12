@@ -17,7 +17,16 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "jest --config ./test/jest-e2e.json"
+    "test:e2e": "jest --config ./test/jest-e2e.json",
+    "db": "node scripts/prisma-cli.js",
+    "db:migrate": "node scripts/prisma-cli.js migrate dev",
+    "db:deploy": "node scripts/prisma-cli.js migrate deploy",
+    "db:status": "node scripts/prisma-cli.js migrate status",
+    "db:reset": "node scripts/prisma-cli.js migrate reset",
+    "db:studio": "node scripts/prisma-cli.js studio",
+    "db:generate": "prisma generate",
+    "db:test": "node scripts/test-db.js",
+    "db:seed": "ts-node prisma/seed.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

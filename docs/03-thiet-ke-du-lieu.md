@@ -3,7 +3,7 @@
 > Tài liệu này là bản thảo **Chương 3 — Thiết kế hệ thống** (phần dữ liệu) của khóa luận.
 > Schema thực thi nằm ở `backend/prisma/schema.prisma`.
 
-**Phiên bản:** 1.0 · **Ngày:** 11/08/2026
+**Phiên bản:** 1.1 · **Ngày:** 11/08/2026
 **Tham chiếu:** `01-pham-vi-du-an.md` (QĐ-xx) · `02-dac-ta-nghiep-vu.md` (BR-xx, UC-xx)
 **Hệ quản trị:** PostgreSQL trên Neon, region Singapore (QĐ-13)
 
@@ -12,7 +12,7 @@
 ## Mục lục
 
 1. [Nguyên tắc thiết kế](#1-nguyên-tắc-thiết-kế)
-2. [Tổng quan 23 bảng](#2-tổng-quan-23-bảng)
+2. [Tổng quan 22 bảng](#2-tổng-quan-22-bảng)
 3. [Sơ đồ quan hệ thực thể](#3-sơ-đồ-quan-hệ-thực-thể)
 4. [Bảng đối chiếu Anh – Việt](#4-bảng-đối-chiếu-anh--việt)
 5. [Mô tả chi tiết theo nhóm](#5-mô-tả-chi-tiết-theo-nhóm)
@@ -38,7 +38,7 @@
 
 ---
 
-## 2. Tổng quan 23 bảng
+## 2. Tổng quan 22 bảng
 
 | Nhóm | Bảng | Vai trò |
 |---|---|---|
@@ -461,16 +461,103 @@ Cả hai đều phải có `sslmode=require`. Với `DATABASE_URL` nên thêm `c
 **Nhánh database.** Neon cho tạo nhánh: dùng nhánh `main` cho bản demo và nhánh `dev`
 cho lúc phát triển. Nhánh `dev` có thể xóa dữ liệu tùy ý mà không ảnh hưởng bản demo.
 
+### 8.1 Vấn đề IPv6 khi chạy Prisma CLI
+
+**Hiện tượng.** `prisma migrate` báo lỗi `P1001: Can't reach database server`, trong khi
+kết nối bằng thư viện `pg` của Node tới **đúng chuỗi kết nối đó** lại thành công.
+
+**Nguyên nhân.** Neon công bố cả bản ghi DNS AAAA (IPv6) lẫn A (IPv4), và trên Windows
+`getaddrinfo` trả về địa chỉ IPv6 trước. Nếu mạng đang dùng không có đường IPv6 thật ra
+Internet thì:
+
+| Thành phần | Cách chọn địa chỉ | Kết quả |
+|---|---|---|
+| `pg` của Node | Thử song song IPv4 và IPv6, lấy cái nào thông trước (Happy Eyeballs) | Chạy được qua IPv4 |
+| Schema engine của Prisma (binary Rust) | Lấy địa chỉ đầu tiên | Gặp IPv6, treo, báo `P1001` |
+
+**Cách chẩn đoán.** Chạy `npm run db:test` — nếu script này kết nối được mà `npm run db:status`
+vẫn báo `P1001` thì gần như chắc chắn là vấn đề IPv6. Kiểm tra thêm:
+
+```powershell
+[System.Net.Dns]::GetHostAddresses("<ten-may-chu-neon>")   # có trả về IPv6 trước không
+Test-NetConnection ipv6.google.com -Port 443                # mạng có IPv6 thật không
+```
+
+**Cách chữa đã áp dụng.** File `backend/scripts/prisma-cli.js` bọc Prisma CLI: trước khi
+gọi, nó phân giải tên máy chủ Neon ra địa chỉ IPv4, thay vào `DIRECT_URL`, và thêm tham số
+`options=endpoint=<id>` — cách Neon định tuyến cho client không gửi được SNI. Địa chỉ IPv4
+được phân giải **mới mỗi lần chạy**, không ghim cố định, nên Neon đổi IP vẫn hoạt động.
+
+Mọi lệnh Prisma cần database phải đi qua wrapper này:
+
+| Lệnh | Thay cho |
+|---|---|
+| `npm run db:migrate -- --name ten_migration` | `prisma migrate dev` |
+| `npm run db:status` | `prisma migrate status` |
+| `npm run db:deploy` | `prisma migrate deploy` |
+| `npm run db:reset` | `prisma migrate reset` |
+| `npm run db:studio` | `prisma studio` |
+| `npm run db -- <lệnh bất kỳ>` | `prisma <lệnh bất kỳ>` |
+| `npm run db:generate` | `prisma generate` (không cần database, không qua wrapper) |
+| `npm run db:test` | Kiểm tra kết nối, in lỗi chi tiết |
+
+**Lưu ý:** chỉ Prisma CLI cần cách chữa này. Lúc ứng dụng chạy, `PrismaClient` dùng driver
+adapter `@prisma/adapter-pg`, tức là thư viện `pg`, nên dùng `DATABASE_URL` bình thường
+không cần can thiệp gì.
+
+**Cách chữa thay thế** (không dùng, ghi lại để tham khảo): tắt IPv6 trên card mạng bằng
+`Disable-NetAdapterBinding -Name "Wi-Fi" -ComponentID ms_tcpip6`. Cách này gọn hơn nhưng
+cần quyền admin, thay đổi cấu hình hệ thống, và không đi theo dự án khi đổi máy. Wrapper
+nằm trong repo nên chạy được ở bất kỳ máy nào, bất kỳ mạng nào.
+
 ---
 
 ## 9. Kết quả kiểm chứng
 
-| # | Điểm cần kiểm chứng | Kết quả | Ghi chú |
-|---|---|---|---|
-| 1 | Schema có hợp lệ về cú pháp và quan hệ | ✅ **Đã xác nhận** | `npx prisma validate` báo hợp lệ; `npx prisma generate` sinh được Prisma Client 7.9.1. 23 bảng, 12 enum, toàn bộ quan hệ hai chiều đầy đủ |
-| 2 | Prisma 7 có nhận `url` và `directUrl` trong khối `datasource` | ❌ **Không nhận** | Prisma 7 báo lỗi `P1012`: hai thuộc tính này không còn được hỗ trợ trong schema. **Đã sửa:** khối `datasource` chỉ còn `provider`; chuỗi kết nối cho migrate khai ở `prisma.config.ts` (dùng `DIRECT_URL`), chuỗi kết nối lúc chạy truyền qua driver adapter khi khởi tạo `PrismaClient` (dùng `DATABASE_URL`) |
-| 3 | Neon cho phép `CREATE EXTENSION btree_gist` | ⏳ **Chưa kiểm tra** — cần database thật | Nếu không cho: thay bằng khóa duy nhất trên `(mentor_id, start_at)` cộng với `SELECT … FOR UPDATE` trong giao dịch. Yếu hơn về mặt lập luận nhưng vẫn chặn được trùng giờ hoàn toàn, vì mọi slot đều có độ dài bằng nhau và bắt đầu tại các mốc cố định |
-| 4 | `EXCLUDE` có điều kiện `WHERE` được giữ nguyên qua các lần `migrate dev` sau | ⏳ **Chưa kiểm tra** | Đưa các câu lệnh ở mục 6 vào một file migration riêng, đặt tên có hậu tố rõ ràng và không sửa lại |
+### 9.1 Kết quả trên database thật
+
+Môi trường kiểm chứng: **PostgreSQL 18.4 trên Neon**, region `ap-southeast-1`, ngày 11/08/2026.
+
+| # | Điểm cần kiểm chứng | Kết quả |
+|---|---|---|
+| 1 | Schema hợp lệ về cú pháp và quan hệ | ✅ `prisma validate` báo hợp lệ; `prisma generate` sinh được Prisma Client 7.9.1 |
+| 2 | Prisma 7 có nhận `url` và `directUrl` trong khối `datasource` | ❌ **Không nhận.** Báo lỗi `P1012`. **Đã sửa:** khối `datasource` chỉ còn `provider`; chuỗi kết nối cho migrate khai ở `prisma.config.ts` (dùng `DIRECT_URL`), chuỗi kết nối lúc chạy truyền qua driver adapter (dùng `DATABASE_URL`) |
+| 3 | Migration tạo được toàn bộ bảng | ✅ 22 bảng ứng dụng + `_prisma_migrations`, 12 enum |
+| 4 | Neon cho phép `CREATE EXTENSION btree_gist` | ✅ **Cho phép**, phiên bản 1.8. Phương án dự phòng không cần dùng |
+| 5 | Ràng buộc `EXCLUDE` có hoạt động thật | ✅ Chặn đúng, trả về mã lỗi `23P01` |
+| 6 | Prisma giữ nguyên SQL thủ công qua `migrate dev` | ✅ Đặt trong migration riêng `business_constraints`, `migrate dev` áp dụng và không sinh lại |
+
+### 9.2 Kiểm thử hành vi của ràng buộc
+
+Script `backend/scripts/verify-constraints.js` chạy 13 phép thử trong một giao dịch rồi
+`ROLLBACK`, không để lại dữ liệu. Toàn bộ đều đúng như thiết kế:
+
+| Phép thử | Mong đợi | Mã lỗi thực tế |
+|---|---|---|
+| BR-37 · Mentor đã có buổi 12:00–13:00, đặt thêm 12:30–13:30 với mentee khác | Bị chặn | `23P01` ✅ |
+| BR-37 · Mentee đã có buổi 12:00–13:00, đặt thêm cùng giờ với **mentor khác** | Bị chặn | `23P01` ✅ |
+| BR-26 · Buổi kề sát 13:00–14:00 ngay sau buổi 12:00–13:00 | **Được phép** (không có buffer) | được phép ✅ |
+| BR-50 · Buổi đã hủy không chặn buổi mới cùng khung giờ | **Được phép** | được phép ✅ |
+| BR-59 · Đánh giá 6 sao | Bị chặn | `23514` ✅ |
+| BR-25 · Thời lượng 90 phút | Bị chặn | `23514` ✅ |
+| BR-24 · Khung giờ 21:00 → 19:00 (ngược thứ tự) | Bị chặn | `23514` ✅ |
+| BR-24 · Thứ trong tuần = 9 | Bị chặn | `23514` ✅ |
+| BR-01 · Email trùng, khác chữ hoa/thường | Bị chặn | `23505` ✅ |
+| BR-36b · Một mentee giữ 2 slot cùng lúc | Bị chặn | `23505` ✅ |
+| BR-36 · Hai mentee giữ cùng khung giờ của một mentor | Bị chặn | `23P01` ✅ |
+| BR-64 · Hai đơn đăng ký Mentor cùng chờ xét | Bị chặn | `23505` ✅ |
+
+Hai phép thử "được phép" quan trọng không kém các phép thử "bị chặn": chúng chứng minh
+ràng buộc **không chặn quá tay**. Nếu điều kiện `WHERE ("status" IN (...))` bị viết sai thì
+buổi đã hủy sẽ vẫn chiếm khung giờ vĩnh viễn — lỗi này rất khó phát hiện khi dùng tay.
+
+**Bảng mã lỗi backend phải xử lý:**
+
+| Mã | Nghĩa | Thông báo cho người dùng |
+|---|---|---|
+| `23P01` | Vi phạm `EXCLUDE` — chồng lấn khung giờ | "Giờ này vừa có người đặt" / "Bạn đã có lịch hẹn khác vào giờ này" |
+| `23505` | Vi phạm khóa duy nhất | Tùy ngữ cảnh: email đã tồn tại, đơn đang chờ xét… |
+| `23514` | Vi phạm `CHECK` | Lỗi lập trình hoặc dữ liệu vào không hợp lệ — không nên để người dùng thấy |
 
 ---
 
@@ -478,4 +565,5 @@ cho lúc phát triển. Nhánh `dev` có thể xóa dữ liệu tùy ý mà khô
 
 | Ngày | Phiên bản | Thay đổi |
 |---|---|---|
-| 11/08/2026 | 1.0 | Bản đầu: 23 bảng, 12 enum, ERD, bảng đối chiếu Anh–Việt, tập ràng buộc SQL thủ công, 7 quyết định thiết kế, ghi chú cấu hình Prisma 7 và Neon. Bổ sung 2 trạng thái `DRAFT` và `PENDING` cho hồ sơ mentor so với mục 5.3 của `02-dac-ta-nghiep-vu.md` |
+| 11/08/2026 | 1.0 | Bản đầu: 22 bảng, 12 enum, ERD, bảng đối chiếu Anh–Việt, tập ràng buộc SQL thủ công, 7 quyết định thiết kế, ghi chú cấu hình Prisma 7 và Neon. Bổ sung 2 trạng thái `DRAFT` và `PENDING` cho hồ sơ mentor so với mục 5.3 của `02-dac-ta-nghiep-vu.md` |
+| 11/08/2026 | 1.1 | Sửa số bảng từ 23 thành **22** (bản 1.0 đếm sai). Thêm mục 8.1 về vấn đề IPv6 khi chạy Prisma CLI trên Neon kèm cách chữa bằng wrapper `scripts/prisma-cli.js` và bảng lệnh `npm run db:*`. Mục 9 viết lại thành **kết quả kiểm chứng thực tế** trên PostgreSQL 18.4: `btree_gist` bật được (1.8), 13 phép thử hành vi của ràng buộc đều đúng, kèm bảng mã lỗi `23P01` / `23505` / `23514` mà backend phải xử lý |
