@@ -1,15 +1,31 @@
 import { Controller, Get } from '@nestjs/common';
+import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Public } from './common/decorators/auth.decorators';
 import { PrismaService } from './prisma/prisma.service';
 
 /**
  * Điểm kiểm tra sức khỏe hệ thống. Dùng để xác nhận backend chạy được và
  * kết nối database còn sống — cần cho lúc triển khai lên Render.
  */
+@ApiTags('Hệ thống')
 @Controller('health')
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
+  @Public()
   @Get()
+  @ApiOperation({ summary: 'Kiểm tra backend và kết nối database' })
+  @ApiOkResponse({
+    schema: {
+      example: {
+        status: 'ok',
+        database: 'ok',
+        tableCount: 23,
+        latencyMs: 42,
+        timestamp: '2026-08-12T18:50:44.955Z',
+      },
+    },
+  })
   async check() {
     const started = Date.now();
     let database: 'ok' | 'error' = 'ok';
