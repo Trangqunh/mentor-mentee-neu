@@ -42,6 +42,7 @@ cho phép Mentee tự phát triển thành Mentor trong tương lai, tạo thàn
 | QĐ-09 | Chặn đặt trùng giờ | Dùng `EXCLUDE` constraint với `tstzrange` của PostgreSQL, áp cho cả mentor và mentee. Không dựa vào kiểm tra ở tầng ứng dụng |
 | QĐ-10 | Giữ chỗ khi đặt | **Có giữ chỗ 10 phút.** Khi mentee chọn slot và sang bước mô tả nhu cầu, slot đó được giữ riêng cho mentee trong 10 phút, có đồng hồ đếm ngược trên giao diện. Hết thời gian thì slot tự trả về trạng thái trống. Giữ chỗ là lớp bảo vệ về **trải nghiệm**; lớp bảo vệ về **tính đúng đắn** vẫn là ràng buộc `EXCLUDE` ở QĐ-09 |
 | QĐ-11 | Múi giờ | Lưu `timestamptz` (UTC) trong DB, hiển thị theo `Asia/Ho_Chi_Minh` |
+| QĐ-15 | Nguyên tắc giữ mã nguồn gọn | **Đúng, đủ, sạch — không thêm gì không cần thiết.** Hình thức bảo vệ là mở mã nguồn ra trình bày, nên mọi file phải giải thích được lý do tồn tại. Cụ thể: không thêm thư viện khi vài dòng code là đủ; không tạo lớp trừu tượng cho trường hợp chưa xảy ra; không viết script tiện ích trừ khi nó sửa một vấn đề thật; ưu tiên ít file và mỗi file làm một việc rõ ràng |
 | QĐ-13 | Nhà cung cấp database | **Neon** (PostgreSQL quản lý sẵn, region Singapore). Lý do: chỉ cần Postgres thuần vì hệ thống tự xây Auth trong NestJS; Neon tự thức lại sau thời gian không dùng nên không có rủi ro database bị tạm dừng vào ngày bảo vệ; có tính năng tạo nhánh database để thử migration. Ảnh lưu trên Cloudinary |
 | QĐ-14 | Quy ước đặt tên trong database | **Tiếng Anh**, bảng số nhiều dạng `snake_case` (`mentoring_sessions`), cột dạng `snake_case` (`start_at`). Model trong Prisma dùng `PascalCase` số ít, thuộc tính dùng `camelCase`, ánh xạ bằng `@map` / `@@map`. Tài liệu `03-thiet-ke-du-lieu.md` có bảng đối chiếu Anh–Việt đầy đủ để dùng trong báo cáo |
 | QĐ-12 | Nguyên tắc quyền của Admin | **Admin có quyền trên *trạng thái*, không có quyền trên *nội dung* do người dùng tạo ra.** Toàn quyền CRUD với danh mục hệ thống; chỉ đổi trạng thái với tài khoản/mentor/đơn/đánh giá; chỉ xem và hủy-khi-vi-phạm với buổi mentoring; không sửa nội dung hồ sơ, không sửa nhận xét, không xem/đổi mật khẩu người dùng |
@@ -148,6 +149,7 @@ Ghi vào mục "Hạn chế và hướng phát triển" của báo cáo.
 | W-08 | Đăng nhập bằng Google / Facebook / Microsoft | Đăng nhập bằng email + mật khẩu là đủ |
 | W-09 | Đa ngôn ngữ | Chỉ tiếng Việt |
 | W-10 | Xác thực mã sinh viên NEU | Theo QĐ-08, không đặt nặng vấn đề này |
+| W-11 | **Triển khai lên môi trường công khai** (Vercel, Render) | Hình thức bảo vệ là mở mã nguồn tại thư mục dự án và demo giao diện chạy trên máy. Không cần địa chỉ web công khai. Database vẫn dùng Neon vì đó là nơi lưu dữ liệu, không phải nơi triển khai |
 
 ---
 
@@ -160,6 +162,7 @@ Ghi vào mục "Hạn chế và hướng phát triển" của báo cáo.
 | 11/08/2026 | **Làm nhẹ nghiệp vụ đặt lịch.** Sửa QĐ-03 (một thời lượng cố định thay vì ba), QĐ-04 (chia ô liên tiếp thay vì trượt tìm chỗ), QĐ-10 (bỏ giữ chỗ); M-08 và M-09 sửa theo; wizard từ 4 bước còn 3 bước; bỏ buffer 15 phút, bỏ bước trượt 15 phút, bỏ cơ chế giữ chỗ 10 phút; hạn mức yêu cầu chờ gộp còn 1 quy tắc; xem lịch xa 8 tuần → 4 tuần | Thuật toán tính khung giờ trống trong bản 1.0 quá phức tạp để trình bày trước hội đồng. Bản mới chỉ còn 6 dòng giả mã và vẽ được bằng một hình. Tiết kiệm ước tính **1,5 ngày** lập trình. Các ràng buộc còn giữ đều chỉ 1–2 dòng code và dễ giải thích |
 | 11/08/2026 | **Khôi phục cơ chế giữ chỗ 10 phút** (QĐ-10, M-09). Đặc tả kỹ hơn bản 1.0: bổ sung quy tắc mentee chỉ giữ được một slot tại một thời điểm, và quy tắc slot do chính mentee đang giữ vẫn hiện là khả dụng với người đó | Theo yêu cầu người thực hiện. Chi phí ~0,5 ngày. Giữ chỗ là lớp bảo vệ về trải nghiệm, không thay thế ràng buộc `EXCLUDE` |
 | 11/08/2026 | **Giữ nguyên QĐ-03** — mentor tự chọn thời lượng, không cố định 60 phút toàn hệ thống | Đã cân nhắc phương án cố định 60 phút. Chi phí để mentor tự chọn chỉ là một cột dữ liệu và một nhóm radio button (~30 phút làm việc), trong khi giữ được tính linh hoạt nghiệp vụ và trả lời được câu hỏi về quyền tự quyết của mentor |
+| 11/08/2026 | **Bỏ việc triển khai lên môi trường công khai** (W-11). Tuần 4 ngày 3 chuyển từ "triển khai" sang "chuẩn bị kịch bản demo trên máy". Thêm **QĐ-15 · Nguyên tắc giữ mã nguồn gọn** | Hình thức bảo vệ là mở mã nguồn tại thư mục dự án và demo giao diện chạy trên máy, nên không cần triển khai. Đổi lại có thêm một ngày cho việc chuẩn bị demo và viết báo cáo |
 
 ---
 
@@ -216,7 +219,7 @@ không làm hết backend rồi mới làm frontend.
 |---|---|
 | 1 | Seed dữ liệu demo đầy đủ (mentor đủ 5 loại, buổi hẹn đủ mọi trạng thái) |
 | 2 | Sửa lỗi, kiểm tra responsive, kiểm tra phân quyền từng endpoint |
-| 3 | Triển khai: Neon + Render/Railway + Vercel; kiểm thử trên môi trường thật |
+| 3 | Chuẩn bị demo trên máy: viết kịch bản demo theo thứ tự nghiệp vụ, tập chạy, dựng phương án dự phòng nếu mạng có vấn đề |
 | 4–6 | Viết báo cáo, chụp ảnh giao diện, hoàn thiện phụ lục (OpenAPI, ERD) |
 | 7 | Dự phòng + tập demo |
 

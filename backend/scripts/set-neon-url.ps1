@@ -78,7 +78,17 @@ $params.Remove('connection_limit') | Out-Null
 if (-not $params.ContainsKey('sslmode')) { $params['sslmode'] = 'require' }
 
 $queryDirect = ($params.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join '&'
-$queryPooled = $queryDirect + '&connection_limit=5'
+
+# Ban dung luc chay (pg): khai ro sslmode=verify-full. Thu vien pg hien da ngam
+# coi 'require' la 'verify-full' va in canh bao ve viec do, khai ro thi hanh vi
+# khong doi ma canh bao mat.
+# Ban dung cho migrate giu nguyen 'require' vi schema engine cua Prisma khong
+# chap nhan verify-full ma khong co file CA.
+$paramsPooled = @{}
+foreach ($k in $params.Keys) { $paramsPooled[$k] = $params[$k] }
+$paramsPooled['sslmode'] = 'verify-full'
+$paramsPooled['connection_limit'] = '5'
+$queryPooled = ($paramsPooled.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join '&'
 
 $urlDirect = "$prefix$hostDirect$dbPart`?$queryDirect"
 $urlPooled = "$prefix$hostPooled$dbPart`?$queryPooled"
