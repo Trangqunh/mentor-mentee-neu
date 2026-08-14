@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronDown, GraduationCap, LogOut, Menu, User, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useAuth } from '@/features/auth/auth-context';
-import { cn, initials } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+import { Avatar } from '@/components/ui/avatar';
 import { ButtonLink } from '@/components/ui/button';
 
 const NAV = [
@@ -20,11 +21,15 @@ export function SiteHeader() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // Đóng menu khi chuyển trang
-  useEffect(() => {
+  // Đóng menu khi chuyển trang. Điều chỉnh ngay trong lúc render thay vì dùng
+  // useEffect — đây là mẫu React khuyến nghị cho việc đặt lại state theo props,
+  // và tránh một lượt render thừa với menu vẫn còn mở.
+  const [lastPath, setLastPath] = useState(pathname);
+  if (lastPath !== pathname) {
+    setLastPath(pathname);
     setMobileOpen(false);
     setMenuOpen(false);
-  }, [pathname]);
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-neu-800/20 bg-neu-800 text-white">
@@ -76,9 +81,12 @@ export function SiteHeader() {
                 aria-expanded={menuOpen}
                 aria-haspopup="menu"
               >
-                <span className="grid size-8 place-items-center rounded-full bg-accent-500 text-[13px] font-bold text-neu-900">
-                  {initials(user.fullName)}
-                </span>
+                <Avatar
+                  src={user.avatarUrl}
+                  name={user.fullName}
+                  size="sm"
+                  className="bg-accent-500 text-neu-900"
+                />
                 <span className="hidden max-w-32 truncate sm:block">
                   {user.fullName}
                 </span>

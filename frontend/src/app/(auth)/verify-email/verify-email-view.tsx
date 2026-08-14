@@ -21,23 +21,21 @@ export function VerifyEmailView() {
   const params = useSearchParams();
   const token = params.get('token');
   const { refreshUser, user } = useAuth();
-  const [state, setState] = useState<State>({ kind: 'loading' });
+
+  // Thiếu token thì biết ngay lúc khởi tạo, không cần chờ effect chạy
+  const [state, setState] = useState<State>(() =>
+    token
+      ? { kind: 'loading' }
+      : { kind: 'error', message: 'Liên kết không hợp lệ: thiếu mã xác thực.' },
+  );
 
   // Chặn gọi hai lần khi React chạy effect lần thứ hai ở chế độ phát triển —
   // nếu không thì lần thứ hai sẽ báo lỗi vì token đã bị tiêu ở lần đầu.
   const called = useRef(false);
 
   useEffect(() => {
-    if (called.current) return;
+    if (!token || called.current) return;
     called.current = true;
-
-    if (!token) {
-      setState({
-        kind: 'error',
-        message: 'Liên kết không hợp lệ: thiếu mã xác thực.',
-      });
-      return;
-    }
 
     void (async () => {
       try {

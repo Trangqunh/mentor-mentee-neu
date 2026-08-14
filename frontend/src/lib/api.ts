@@ -24,6 +24,40 @@ export interface AuthResult {
   user: ApiUser;
 }
 
+export interface CatalogItem {
+  id: string;
+  name: string;
+  slug?: string;
+}
+
+export interface Catalog {
+  fields: CatalogItem[];
+  skills: CatalogItem[];
+  majors: CatalogItem[];
+}
+
+export interface MenteeProfile extends ApiUser {
+  cohortYear: number | null;
+  major: CatalogItem | null;
+  bio: string | null;
+  goals: string | null;
+  interests: CatalogItem[];
+  skills: CatalogItem[];
+  completedSessionCount: number;
+  /** Mức hoàn thiện hồ sơ, 0–100 */
+  completeness: number;
+}
+
+export interface UpdateMenteeProfileInput {
+  fullName?: string;
+  cohortYear?: number | null;
+  majorId?: string | null;
+  bio?: string | null;
+  goals?: string | null;
+  fieldIds?: string[];
+  skillIds?: string[];
+}
+
 /** Lỗi từ API, đã lấy sẵn thông báo tiếng Việt do backend trả về */
 export class ApiError extends Error {
   constructor(
@@ -170,6 +204,15 @@ export const api = {
       method: 'POST',
       body,
     }),
+
+  // --- Danh mục và hồ sơ --------------------------------------------------
+  catalog: () =>
+    request<Catalog>('/catalog', { retryOnUnauthorized: false }),
+
+  myProfile: () => request<MenteeProfile>('/me/profile'),
+
+  updateMyProfile: (body: UpdateMenteeProfileInput) =>
+    request<MenteeProfile>('/me/profile', { method: 'PATCH', body }),
 
   // --- Hệ thống -----------------------------------------------------------
   health: () =>
