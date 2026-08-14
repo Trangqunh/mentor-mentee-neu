@@ -4,7 +4,7 @@
 > nghiệp vụ** của khóa luận. Mọi con số và điều kiện trong hệ thống đều phải xuất hiện
 > ở mục 4 (Quy tắc nghiệp vụ) — khi lập trình, không được tự đặt ra con số mới.
 
-**Phiên bản:** 1.3 · **Ngày:** 11/08/2026 · **Phạm vi tham chiếu:** `01-pham-vi-du-an.md`
+**Phiên bản:** 1.4 · **Ngày:** 12/08/2026 · **Phạm vi tham chiếu:** `01-pham-vi-du-an.md`
 
 ---
 
@@ -433,13 +433,13 @@ hoặc nhiều ngoại lệ: **UC-01, UC-11, UC-14, UC-16, UC-17, UC-22, UC-24, 
 
 1. Mentee bấm "Đăng ký trở thành Mentor".
 2. Hệ thống hiện **danh sách điều kiện dạng checklist**, tự kiểm tra và tick từng dòng (BR-14):
-   - [ ] Có ảnh đại diện
+   - [ ] Chọn loại mentor
+   - [ ] Có tiêu đề nghề nghiệp
    - [ ] Giới thiệu bản thân từ 100 ký tự trở lên
    - [ ] Có ít nhất 1 kinh nghiệm (học tập / làm việc / thực tập)
    - [ ] Chọn ít nhất 1 lĩnh vực mentoring
    - [ ] Chọn ít nhất 1 kỹ năng
    - [ ] Khai ít nhất 1 chủ đề có thể hỗ trợ
-   - [ ] Chọn loại mentor
 3. Dòng nào chưa đạt thì hiện nút "Bổ sung ngay" dẫn thẳng tới đúng phần cần sửa
    trong trang hồ sơ.
 4. Khi đủ toàn bộ điều kiện, nút Gửi đơn được mở. Mentee nhập thêm phần
@@ -502,7 +502,7 @@ hoặc nhiều ngoại lệ: **UC-01, UC-11, UC-14, UC-16, UC-17, UC-22, UC-24, 
 | BR-11 | Ảnh đại diện tối đa 2 MB, định dạng jpg / png / webp; lưu trên Cloudinary, DB chỉ giữ URL |
 | BR-12 | Giới thiệu bản thân: Mentee tối đa 1000 ký tự, Mentor tối đa 2000 ký tự |
 | BR-13 | Khóa và chuyên ngành của Mentee **không bắt buộc** và **không được xác thực** (theo QĐ-08) |
-| BR-14 | Hồ sơ đủ điều kiện gửi đơn làm Mentor phải có đồng thời: ảnh đại diện, giới thiệu ≥ 100 ký tự, ≥ 1 kinh nghiệm, ≥ 1 lĩnh vực mentoring, ≥ 1 kỹ năng, ≥ 1 chủ đề có thể hỗ trợ, và đã chọn loại mentor |
+| BR-14 | Hồ sơ đủ điều kiện gửi đơn làm Mentor phải có đồng thời: **loại mentor**, **tiêu đề nghề nghiệp**, **giới thiệu ≥ 100 ký tự**, **≥ 1 kinh nghiệm**, **≥ 1 lĩnh vực mentoring**, **≥ 1 kỹ năng**, **≥ 1 chủ đề có thể hỗ trợ**. *Ảnh đại diện đã được bỏ khỏi danh sách này — xem nhật ký thay đổi bản 1.4.* |
 | BR-15 | Mỗi kinh nghiệm phải có ngày bắt đầu ≤ ngày kết thúc; để trống ngày kết thúc nghĩa là "đang làm/đang học" |
 | BR-16 | Mỗi mentor khai tối đa 10 chủ đề có thể hỗ trợ |
 
@@ -1062,6 +1062,7 @@ tiến trình bất kỳ lúc nào.
 | Ngày | Phiên bản | Thay đổi |
 |---|---|---|
 | 11/08/2026 | 1.0 | Bản đầu: 32 use case, 8 use case đặc tả chi tiết, 80 quy tắc nghiệp vụ, 4 máy trạng thái, thuật toán tính khung giờ trống, ma trận phân quyền, ma trận thông báo, 5 công việc tự động |
+| 12/08/2026 | 1.4 | **BR-14 bỏ điều kiện "có ảnh đại diện"**, thay bằng "có tiêu đề nghề nghiệp". Lý do: chức năng tải ảnh đã được hoãn (dùng chữ cái đầu tên thay thế), nếu giữ điều kiện này thì không người dùng nào đủ điều kiện gửi đơn làm Mentor. Tiêu đề nghề nghiệp là thông tin Mentee thấy đầu tiên ở kết quả tìm kiếm nên xứng đáng là điều kiện bắt buộc. Checklist ở UC-26 sửa theo |
 | 11/08/2026 | 1.3 | Mục 5.3 viết lại: máy trạng thái hồ sơ Mentor từ 3 lên **5 trạng thái**, thêm `DRAFT` và `PENDING`. Phát hiện khi thiết kế dữ liệu ở bước 3: BR-14 buộc người dùng khai xong hồ sơ mentor trước khi gửi đơn, nên bản ghi hồ sơ phải tồn tại từ trước lúc Admin duyệt. Đồng thời làm rõ việc Admin từ chối đơn thì hồ sơ quay về `DRAFT`, kết quả xét đơn ghi riêng ở `mentor_applications` |
 | 11/08/2026 | 1.2 | **Khôi phục cơ chế giữ chỗ 10 phút** theo quyết định của người thực hiện. BR-36 viết lại, thêm BR-36b (mỗi mentee giữ một slot), BR-36c (không tự gạch mờ slot của chính mình), BR-36d (giữ chỗ không thay thế BR-37). UC-16 thêm bước giữ chỗ và đồng hồ đếm ngược; số ngoại lệ từ 8 lên 11. Mục 6 bổ sung tham số `menteeId`, nạp thêm danh sách lượt giữ chỗ, và thêm phần thiết kế bảng `slot_holds` kèm câu lệnh SQL xử lý hết hạn. Mục 9 khôi phục J-01. Giữ nguyên BR-25 (mentor tự chọn thời lượng), không cố định 60 phút toàn hệ thống |
 | 11/08/2026 | 1.1 | **Làm nhẹ nghiệp vụ đặt lịch để dễ trình bày.** Mentor chọn một thời lượng cố định thay vì ba (BR-25); bỏ thời gian nghỉ tự động (BR-26); thay bước trượt 15 phút bằng chia ô liên tiếp (BR-27); xem lịch xa 4 tuần thay vì 8 (BR-29); gộp hạn mức yêu cầu chờ còn một quy tắc (BR-35); bỏ cơ chế giữ chỗ (BR-36); thêm BR-32b về việc buổi hẹn lưu giờ riêng. UC-14 sửa điều kiện độ dài khung giờ và thêm 2 ngoại lệ khi mentor đổi thời lượng. UC-16 rút từ 4 bước còn 3 bước, số ngoại lệ từ 9 còn 8. Mục 6 viết lại hoàn toàn: từ 30 dòng giả mã còn 20 dòng, hai vòng lặp lồng nhau, kèm hình minh họa. Mục 9 còn 4 công việc tự động |

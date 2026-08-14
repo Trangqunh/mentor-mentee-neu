@@ -2,7 +2,15 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChevronDown, GraduationCap, LogOut, Menu, User, X } from 'lucide-react';
+import {
+  ChevronDown,
+  GraduationCap,
+  LogOut,
+  Menu,
+  User,
+  UserRoundCheck,
+  X,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '@/features/auth/auth-context';
 import { cn } from '@/lib/utils';
@@ -117,6 +125,17 @@ export function SiteHeader() {
                   >
                     <User className="size-4 text-gray-400" aria-hidden />
                     Hồ sơ của tôi
+                  </Link>
+
+                  {/* Ai cũng vào được: theo BR-14, phải khai xong hồ sơ Mentor
+                      mới được gửi đơn xin làm Mentor */}
+                  <Link
+                    href="/mentor/profile"
+                    className="flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-gray-50"
+                    role="menuitem"
+                  >
+                    <UserRoundCheck className="size-4 text-gray-400" aria-hidden />
+                    Hồ sơ Mentor
                   </Link>
 
                   {user.roles.includes('ADMIN') && (

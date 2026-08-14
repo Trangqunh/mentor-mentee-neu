@@ -58,6 +58,107 @@ export interface UpdateMenteeProfileInput {
   skillIds?: string[];
 }
 
+// --- Hồ sơ Mentor (M-04) ---------------------------------------------------
+
+export type MentorType =
+  | 'STUDENT'
+  | 'ALUMNI'
+  | 'LECTURER'
+  | 'PROFESSIONAL'
+  | 'ENTERPRISE_PARTNER';
+
+export type ExperienceType = 'EDUCATION' | 'WORK' | 'INTERNSHIP';
+
+export type MentorStatus =
+  | 'DRAFT'
+  | 'PENDING'
+  | 'ACTIVE'
+  | 'SUSPENDED'
+  | 'REVOKED';
+
+export interface Experience {
+  id: string;
+  type: ExperienceType;
+  organization: string;
+  title: string;
+  /** Dạng YYYY-MM-DD */
+  startDate: string;
+  endDate: string | null;
+  description: string | null;
+}
+
+export interface Topic {
+  id: string;
+  title: string;
+  field: CatalogItem | null;
+  description: string | null;
+  isActive: boolean;
+}
+
+/** Checklist điều kiện gửi đơn làm Mentor (BR-14) */
+export interface MentorEligibility {
+  hasMentorType: boolean;
+  hasHeadline: boolean;
+  hasBio: boolean;
+  hasExperience: boolean;
+  hasField: boolean;
+  hasSkill: boolean;
+  hasTopic: boolean;
+  isComplete: boolean;
+}
+
+export interface MentorProfile {
+  exists: boolean;
+  status: MentorStatus;
+  fullName: string;
+  avatarUrl: string | null;
+  mentorType: MentorType | null;
+  headline: string | null;
+  bio: string | null;
+  yearsExperience: number;
+  currentPosition: string | null;
+  company: string | null;
+  major: CatalogItem | null;
+  cohortYear: number | null;
+  fields: CatalogItem[];
+  skills: CatalogItem[];
+  experiences: Experience[];
+  topics: Topic[];
+  ratingAvg: number | null;
+  ratingCount: number;
+  completedSessionCount: number;
+  eligibility: MentorEligibility;
+}
+
+export interface UpdateMentorProfileInput {
+  mentorType?: MentorType;
+  headline?: string | null;
+  bio?: string | null;
+  yearsExperience?: number;
+  currentPosition?: string | null;
+  company?: string | null;
+  majorId?: string | null;
+  cohortYear?: number | null;
+  fieldIds?: string[];
+  skillIds?: string[];
+}
+
+export interface ExperienceInput {
+  type: ExperienceType;
+  organization: string;
+  title: string;
+  startDate: string;
+  endDate?: string | null;
+  description?: string | null;
+}
+
+export interface TopicInput {
+  title: string;
+  fieldId?: string | null;
+  description?: string | null;
+  isActive?: boolean;
+}
+
 /** Lỗi từ API, đã lấy sẵn thông báo tiếng Việt do backend trả về */
 export class ApiError extends Error {
   constructor(
@@ -213,6 +314,43 @@ export const api = {
 
   updateMyProfile: (body: UpdateMenteeProfileInput) =>
     request<MenteeProfile>('/me/profile', { method: 'PATCH', body }),
+
+  // --- Hồ sơ Mentor -------------------------------------------------------
+  myMentorProfile: () => request<MentorProfile>('/me/mentor-profile'),
+
+  updateMyMentorProfile: (body: UpdateMentorProfileInput) =>
+    request<MentorProfile>('/me/mentor-profile', { method: 'PATCH', body }),
+
+  addExperience: (body: ExperienceInput) =>
+    request<MentorProfile>('/me/mentor-profile/experiences', {
+      method: 'POST',
+      body,
+    }),
+
+  updateExperience: (id: string, body: ExperienceInput) =>
+    request<MentorProfile>(`/me/mentor-profile/experiences/${id}`, {
+      method: 'PATCH',
+      body,
+    }),
+
+  removeExperience: (id: string) =>
+    request<MentorProfile>(`/me/mentor-profile/experiences/${id}`, {
+      method: 'DELETE',
+    }),
+
+  addTopic: (body: TopicInput) =>
+    request<MentorProfile>('/me/mentor-profile/topics', { method: 'POST', body }),
+
+  updateTopic: (id: string, body: TopicInput) =>
+    request<MentorProfile>(`/me/mentor-profile/topics/${id}`, {
+      method: 'PATCH',
+      body,
+    }),
+
+  removeTopic: (id: string) =>
+    request<MentorProfile>(`/me/mentor-profile/topics/${id}`, {
+      method: 'DELETE',
+    }),
 
   // --- Hệ thống -----------------------------------------------------------
   health: () =>
