@@ -163,6 +163,16 @@ async function seedAdmin(): Promise<void> {
     return;
   }
 
+  // Chốt chặn lỗi mã hóa: nếu .env bị công cụ nào đó ghi lại sai bảng mã thì
+  // chữ tiếng Việt biến thành dạng "QuĂ¡ÂºÂ£n trĂ¡Â»â€¹". Dừng ngay còn hơn
+  // để tên hỏng lọt vào database rồi hiện lên giao diện.
+  if (/[ÃÂ]/.test(fullName)) {
+    throw new Error(
+      `SEED_ADMIN_NAME trong .env bị lỗi mã hóa: "${fullName}".\n` +
+        'File .env phải ở UTF-8 không BOM. Mở file và sửa lại dòng SEED_ADMIN_NAME.',
+    );
+  }
+
   // BR-02: băm bằng Argon2id
   const passwordHash = await hash(password);
 

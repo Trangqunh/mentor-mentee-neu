@@ -94,7 +94,12 @@ $urlDirect = "$prefix$hostDirect$dbPart`?$queryDirect"
 $urlPooled = "$prefix$hostPooled$dbPart`?$queryPooled"
 
 # --- Ghi vào .env ---------------------------------------------------------
-$lines = Get-Content $envPath
+#
+# QUAN TRỌNG: phải khai rõ -Encoding UTF8 khi đọc.
+# PowerShell 5.1 mặc định đọc file không có BOM theo bảng mã ANSI của hệ thống,
+# nên chữ tiếng Việt bị hiểu sai rồi ghi lại thành mã hóa hai lần. Lỗi này đã
+# từng làm hỏng giá trị SEED_ADMIN_NAME trong .env.
+$lines = Get-Content $envPath -Encoding UTF8
 $done = @{ pooled = $false; direct = $false }
 
 $lines = $lines | ForEach-Object {
@@ -112,7 +117,13 @@ $lines = $lines | ForEach-Object {
 if (-not $done.pooled) { $lines += "DATABASE_URL=`"$urlPooled`"" }
 if (-not $done.direct) { $lines += "DIRECT_URL=`"$urlDirect`"" }
 
-Set-Content -Path $envPath -Value $lines -Encoding UTF8
+# Ghi UTF-8 KHÔNG BOM. `Set-Content -Encoding UTF8` của PowerShell 5.1 thêm BOM,
+# mà BOM lại lọt vào giá trị của dòng đầu tiên khi thư viện dotenv đọc file.
+[System.IO.File]::WriteAllLines(
+    $envPath,
+    $lines,
+    (New-Object System.Text.UTF8Encoding $false)
+)
 
 # --- Báo kết quả, che mật khẩu -------------------------------------------
 function Hide-Password([string]$url) {
