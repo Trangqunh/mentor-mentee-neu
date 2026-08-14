@@ -7,11 +7,13 @@ import {
   GraduationCap,
   LogOut,
   Menu,
+  ShieldCheck,
   User,
   UserRoundCheck,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ComponentType, type ReactNode } from 'react';
+import type { ApiUser } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import { cn } from '@/lib/utils';
 import { Avatar } from '@/components/ui/avatar';
@@ -22,6 +24,50 @@ const NAV = [
   { href: '/how-it-works', label: 'Cách hoạt động' },
   { href: '/become-mentor', label: 'Trở thành Mentor' },
 ];
+
+type Role = ApiUser['roles'][number];
+
+const ROLE_LABELS: Record<Role, string> = {
+  MENTEE: 'Mentee',
+  MENTOR: 'Mentor',
+  ADMIN: 'Quản trị viên',
+};
+
+const ROLE_STYLES: Record<Role, string> = {
+  MENTEE: 'bg-neu-100 text-neu-700',
+  MENTOR: 'bg-green-100 text-green-700',
+  ADMIN: 'bg-accent-100 text-accent-600',
+};
+
+/** Nhãn nhóm trong menu, giúp phân biệt khu vực của từng vai trò */
+function MenuSection({ label }: { label: string }) {
+  return (
+    <p className="px-4 pt-2.5 pb-1 text-[11px] font-semibold tracking-wide text-gray-400 uppercase">
+      {label}
+    </p>
+  );
+}
+
+function MenuLink({
+  href,
+  icon: Icon,
+  children,
+}: {
+  href: string;
+  icon: ComponentType<{ className?: string }>;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className="flex items-center gap-2.5 px-4 py-2 text-sm hover:bg-gray-50"
+      role="menuitem"
+    >
+      <Icon className="size-4 text-gray-400" aria-hidden />
+      {children}
+    </Link>
+  );
+}
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -38,6 +84,9 @@ export function SiteHeader() {
     setMobileOpen(false);
     setMenuOpen(false);
   }
+
+  const isMentor = user?.roles.includes('MENTOR') ?? false;
+  const isAdmin = user?.roles.includes('ADMIN') ?? false;
 
   return (
     <header className="sticky top-0 z-40 border-b border-neu-800/20 bg-neu-800 text-white">
@@ -106,52 +155,67 @@ export function SiteHeader() {
                   role="menu"
                   className="absolute right-0 mt-2 w-60 overflow-hidden rounded-xl border border-gray-200 bg-white py-1.5 text-gray-800 shadow-lg"
                 >
-                  <div className="border-b border-gray-100 px-4 pt-1 pb-2.5">
+                  {/* Đầu menu: bạn là ai, và đang có những vai trò nào */}
+                  <div className="border-b border-gray-100 px-4 pt-1 pb-3">
                     <p className="truncate text-sm font-semibold">
                       {user.fullName}
                     </p>
                     <p className="truncate text-xs text-gray-500">{user.email}</p>
+
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {user.roles.map((role) => (
+                        <span
+                          key={role}
+                          className={cn(
+                            'rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                            ROLE_STYLES[role],
+                          )}
+                        >
+                          {ROLE_LABELS[role]}
+                        </span>
+                      ))}
+                    </div>
+
                     {!user.emailVerified && (
-                      <p className="mt-1.5 text-xs font-medium text-accent-600">
+                      <p className="mt-2 text-xs font-medium text-accent-600">
                         Chưa xác thực email
                       </p>
                     )}
                   </div>
 
-                  <Link
-                    href="/me/profile"
-                    className="flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-gray-50"
-                    role="menuitem"
-                  >
-                    <User className="size-4 text-gray-400" aria-hidden />
+                  {/* Khu vực Mentee — ai đăng nhập cũng có */}
+                  <MenuSection label="Mentee" />
+                  <MenuLink href="/me/profile" icon={User}>
                     Hồ sơ của tôi
-                  </Link>
+                  </MenuLink>
 
-                  {/* Ai cũng vào được: theo BR-14, phải khai xong hồ sơ Mentor
-                      mới được gửi đơn xin làm Mentor */}
-                  <Link
-                    href="/mentor/profile"
-                    className="flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-gray-50"
-                    role="menuitem"
-                  >
-                    <UserRoundCheck className="size-4 text-gray-400" aria-hidden />
+                  {/* Khu vực Mentor.
+                      Chưa được duyệt làm Mentor thì vẫn vào được trang hồ sơ,
+                      vì theo BR-14 phải khai xong hồ sơ mới được gửi đơn. */}
+                  <MenuSection
+                    label={isMentor ? 'Mentor' : 'Trở thành Mentor'}
+                  />
+                  <MenuLink href="/mentor/profile" icon={UserRoundCheck}>
                     Hồ sơ Mentor
-                  </Link>
+                    {!isMentor && (
+                      <span className="ml-auto text-[11px] text-gray-400">
+                        bản nháp
+                      </span>
+                    )}
+                  </MenuLink>
 
-                  {user.roles.includes('ADMIN') && (
-                    <Link
-                      href="/admin"
-                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-gray-50"
-                      role="menuitem"
-                    >
-                      <GraduationCap className="size-4 text-gray-400" aria-hidden />
-                      Khu vực quản trị
-                    </Link>
+                  {isAdmin && (
+                    <>
+                      <MenuSection label="Quản trị" />
+                      <MenuLink href="/admin" icon={ShieldCheck}>
+                        Khu vực quản trị
+                      </MenuLink>
+                    </>
                   )}
 
                   <button
                     onClick={() => void logout()}
-                    className="flex w-full items-center gap-2.5 border-t border-gray-100 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50"
+                    className="mt-1 flex w-full items-center gap-2.5 border-t border-gray-100 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50"
                     role="menuitem"
                   >
                     <LogOut className="size-4" aria-hidden />
