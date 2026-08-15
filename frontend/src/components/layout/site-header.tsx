@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  CalendarClock,
   ChevronDown,
   GraduationCap,
   LogOut,
@@ -202,6 +203,9 @@ export function SiteHeader() {
                         bản nháp
                       </span>
                     )}
+                  </MenuLink>
+                  <MenuLink href="/mentor/availability" icon={CalendarClock}>
+                    Lịch nhận hẹn
                   </MenuLink>
 
                   {isAdmin && (

@@ -1,4 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  addDays,
+  MAX_HORIZON_DAYS,
+  SlotService,
+  todayInVietnam,
+  type SlotDay,
+} from '../availability/slot.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { Prisma } from '../generated/prisma/client';
 import type {
@@ -19,9 +26,15 @@ const REVIEWS_PAGE_SIZE = 10;
 
 const formatDate = (d: Date): string => d.toISOString().slice(0, 10);
 
+/** Số ngày lịch trống trả về khi client không nói rõ khoảng cần xem */
+const DEFAULT_SLOT_DAYS = 14;
+
 @Injectable()
 export class MentorsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly slotService: SlotService,
+  ) {}
 
   // =========================================================================
   // M-06 · Tìm kiếm và lọc Mentor
@@ -268,6 +281,49 @@ export class MentorsService {
       joinedAt: (p.approvedAt ?? p.user.createdAt).toISOString(),
       recentReviews: recentReviews.items,
     };
+  }
+
+  // =========================================================================
+  // Lịch trống công khai — phục vụ khung đặt lịch ở trang chi tiết
+  // =========================================================================
+
+  /**
+   * @param viewerId Người đang xem, nếu đã đăng nhập. Dùng để không gạch mờ
+   *   slot mà chính người này đang giữ chỗ (BR-36c).
+   */
+  async slots(
+    mentorId: string,
+    from?: string,
+    to?: string,
+    viewerId?: string,
+  ): Promise<SlotDay[]> {
+    // Cùng điều kiện công khai như findOne: mentor chưa duyệt hoặc đang bị tạm
+    // ngưng thì coi như không tồn tại (BR-20)
+    const visible = await this.prisma.mentorProfile.findFirst({
+      where: {
+        userId: mentorId,
+        status: 'ACTIVE',
+        user: { status: 'ACTIVE', emailVerifiedAt: { not: null } },
+      },
+      select: { userId: true },
+    });
+    if (!visible) {
+      throw new NotFoundException('Không tìm thấy Mentor này');
+    }
+
+    const today = todayInVietnam();
+    const start = from && from > today ? from : today;
+    const end = to ?? addDays(start, DEFAULT_SLOT_DAYS - 1);
+
+    // Chặn khoảng quá rộng ngay tại đây; SlotService vẫn cắt lần nữa theo BR-29
+    const hardLimit = addDays(today, MAX_HORIZON_DAYS);
+
+    return this.slotService.getSlots(
+      mentorId,
+      start,
+      end > hardLimit ? hardLimit : end,
+      viewerId,
+    );
   }
 
   // =========================================================================

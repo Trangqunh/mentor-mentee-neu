@@ -159,6 +159,83 @@ export interface TopicInput {
   isActive?: boolean;
 }
 
+// --- Lịch rảnh Mentor (M-08) ----------------------------------------------
+
+/** Hình thức Mentor nhận hẹn */
+export type AcceptedMode = 'ONLINE' | 'OFFLINE' | 'BOTH';
+
+export interface AvailabilityRule {
+  id: string;
+  /** 0 = Chủ nhật … 6 = Thứ bảy */
+  weekday: number;
+  /** Số phút từ nửa đêm. 1140 = 19:00 */
+  startMinute: number;
+  endMinute: number;
+  /** Số buổi sinh ra từ khung này. 0 nghĩa là khung ngắn hơn thời lượng buổi */
+  slotCount: number;
+}
+
+export interface AvailabilityException {
+  id: string;
+  /** Dạng YYYY-MM-DD */
+  startDate: string;
+  endDate: string;
+  reason: string | null;
+}
+
+export interface Slot {
+  /** Mốc ISO theo UTC */
+  startAt: string;
+  endAt: string;
+  available: boolean;
+  reason?: 'BOOKED' | 'TOO_SOON';
+}
+
+export interface SlotDay {
+  /** Ngày theo giờ Việt Nam, dạng YYYY-MM-DD */
+  date: string;
+  weekday: number;
+  slots: Slot[];
+  availableCount: number;
+}
+
+export interface Availability {
+  hasMentorProfile: boolean;
+  status: MentorStatus;
+  sessionDurationMinutes: number;
+  acceptedMode: AcceptedMode;
+  defaultMeetingUrl: string | null;
+  defaultLocation: string | null;
+  autoConfirm: boolean;
+  rules: AvailabilityRule[];
+  exceptions: AvailabilityException[];
+  slotsPerWeek: number;
+  /** Số buổi đã đặt nay nằm ngoài khung giờ hiện tại — chỉ để cảnh báo (BR-31) */
+  sessionsOutsideRules: number;
+  /** Bản xem trước lịch trống 2 tuần tới */
+  preview: SlotDay[];
+}
+
+export interface UpdateAvailabilityConfigInput {
+  sessionDurationMinutes?: number;
+  acceptedMode?: AcceptedMode;
+  defaultMeetingUrl?: string | null;
+  defaultLocation?: string | null;
+  autoConfirm?: boolean;
+}
+
+export interface AvailabilityRuleInput {
+  weekday: number;
+  startMinute: number;
+  endMinute: number;
+}
+
+export interface AvailabilityExceptionInput {
+  startDate: string;
+  endDate: string;
+  reason?: string | null;
+}
+
 // --- Tìm kiếm và chi tiết Mentor (M-06, M-07) ------------------------------
 
 export interface MentorCard {
@@ -176,7 +253,7 @@ export interface MentorCard {
   ratingCount: number;
   completedSessionCount: number;
   sessionDurationMinutes: number;
-  acceptedMode: 'ONLINE' | 'OFFLINE' | 'BOTH';
+  acceptedMode: AcceptedMode;
   topicCount: number;
 }
 
@@ -245,7 +322,7 @@ export interface MentorDetail {
     star1: number;
   };
   sessionDurationMinutes: number;
-  acceptedMode: 'ONLINE' | 'OFFLINE' | 'BOTH';
+  acceptedMode: AcceptedMode;
   defaultLocation: string | null;
   autoConfirm: boolean;
   hasAvailability: boolean;
@@ -446,6 +523,29 @@ export const api = {
       method: 'DELETE',
     }),
 
+  // --- Lịch rảnh Mentor (M-08) --------------------------------------------
+  myAvailability: () => request<Availability>('/me/availability'),
+
+  updateAvailabilityConfig: (body: UpdateAvailabilityConfigInput) =>
+    request<Availability>('/me/availability/config', { method: 'PATCH', body }),
+
+  addAvailabilityRule: (body: AvailabilityRuleInput) =>
+    request<Availability>('/me/availability/rules', { method: 'POST', body }),
+
+  removeAvailabilityRule: (id: string) =>
+    request<Availability>(`/me/availability/rules/${id}`, { method: 'DELETE' }),
+
+  addAvailabilityException: (body: AvailabilityExceptionInput) =>
+    request<Availability>('/me/availability/exceptions', {
+      method: 'POST',
+      body,
+    }),
+
+  removeAvailabilityException: (id: string) =>
+    request<Availability>(`/me/availability/exceptions/${id}`, {
+      method: 'DELETE',
+    }),
+
   // --- Tìm kiếm Mentor (M-06, M-07) — công khai ---------------------------
   searchMentors: (query: string) =>
     request<MentorSearchResult>(`/mentors${query ? `?${query}` : ''}`, {
@@ -459,6 +559,16 @@ export const api = {
     request<ReviewList>(`/mentors/${id}/reviews?page=${page}`, {
       retryOnUnauthorized: false,
     }),
+
+  mentorSlots: (id: string, range?: { from?: string; to?: string }) => {
+    const query = new URLSearchParams();
+    if (range?.from) query.set('from', range.from);
+    if (range?.to) query.set('to', range.to);
+    const suffix = query.size > 0 ? `?${query}` : '';
+    return request<SlotDay[]>(`/mentors/${id}/slots${suffix}`, {
+      retryOnUnauthorized: false,
+    });
+  },
 
   // --- Hệ thống -----------------------------------------------------------
   health: () =>

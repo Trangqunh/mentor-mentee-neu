@@ -1,5 +1,6 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { SlotDayDto, SlotRangeDto } from '../availability/dto/availability.dto';
 import { Public } from '../common/decorators/auth.decorators';
 import {
   ListReviewsDto,
@@ -48,6 +49,26 @@ export class MentorsController {
   @ApiOkResponse({ type: MentorDetailDto })
   findOne(@Param('id', ParseUUIDPipe) id: string): Promise<MentorDetailDto> {
     return this.service.findOne(id);
+  }
+
+  @Public()
+  @Get(':id/slots')
+  @ApiOperation({
+    summary: 'Lịch trống của một Mentor (UC-16 bước 2)',
+    description:
+      'Trả về các buổi đặt được, nhóm theo ngày, giờ Việt Nam. Mặc định 14 ' +
+      'ngày kể từ hôm nay, xa nhất 4 tuần (BR-29). Slot đã có người đặt hoặc ' +
+      'cách hiện tại dưới 12 giờ (BR-28) vẫn trả về kèm available = false để ' +
+      'giao diện hiện dạng gạch mờ.',
+  })
+  @ApiOkResponse({ type: SlotDayDto, isArray: true })
+  slots(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() range: SlotRangeDto,
+  ): Promise<SlotDayDto[]> {
+    // Endpoint công khai nên không biết người xem là ai. Lượt giữ chỗ của chính
+    // mentee được giao diện tự xử lý ở wizard đặt lịch (BR-36c).
+    return this.service.slots(id, range.from, range.to);
   }
 
   @Public()
