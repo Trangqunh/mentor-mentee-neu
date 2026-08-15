@@ -159,6 +159,100 @@ export interface TopicInput {
   isActive?: boolean;
 }
 
+// --- Tìm kiếm và chi tiết Mentor (M-06, M-07) ------------------------------
+
+export interface MentorCard {
+  id: string;
+  fullName: string;
+  avatarUrl: string | null;
+  mentorType: MentorType;
+  headline: string | null;
+  company: string | null;
+  major: CatalogItem | null;
+  yearsExperience: number;
+  fields: CatalogItem[];
+  /** null khi chưa đủ 3 đánh giá (BR-23) */
+  ratingAvg: number | null;
+  ratingCount: number;
+  completedSessionCount: number;
+  sessionDurationMinutes: number;
+  acceptedMode: 'ONLINE' | 'OFFLINE' | 'BOTH';
+  topicCount: number;
+}
+
+export interface MentorSearchResult {
+  items: MentorCard[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface PublicReview {
+  id: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+  menteeName: string;
+  menteeAvatarUrl: string | null;
+  topicText: string;
+}
+
+export interface ReviewList {
+  items: PublicReview[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface MentorDetail {
+  id: string;
+  fullName: string;
+  avatarUrl: string | null;
+  mentorType: MentorType;
+  headline: string | null;
+  bio: string | null;
+  yearsExperience: number;
+  currentPosition: string | null;
+  company: string | null;
+  major: CatalogItem | null;
+  cohortYear: number | null;
+  fields: CatalogItem[];
+  skills: CatalogItem[];
+  experiences: {
+    type: ExperienceType;
+    organization: string;
+    title: string;
+    startDate: string;
+    endDate: string | null;
+    description: string | null;
+  }[];
+  topics: {
+    id: string;
+    title: string;
+    description: string | null;
+    field: CatalogItem | null;
+  }[];
+  ratingAvg: number | null;
+  ratingCount: number;
+  completedSessionCount: number;
+  ratingBreakdown: {
+    star5: number;
+    star4: number;
+    star3: number;
+    star2: number;
+    star1: number;
+  };
+  sessionDurationMinutes: number;
+  acceptedMode: 'ONLINE' | 'OFFLINE' | 'BOTH';
+  defaultLocation: string | null;
+  autoConfirm: boolean;
+  hasAvailability: boolean;
+  joinedAt: string;
+  recentReviews: PublicReview[];
+}
+
 /** Lỗi từ API, đã lấy sẵn thông báo tiếng Việt do backend trả về */
 export class ApiError extends Error {
   constructor(
@@ -350,6 +444,20 @@ export const api = {
   removeTopic: (id: string) =>
     request<MentorProfile>(`/me/mentor-profile/topics/${id}`, {
       method: 'DELETE',
+    }),
+
+  // --- Tìm kiếm Mentor (M-06, M-07) — công khai ---------------------------
+  searchMentors: (query: string) =>
+    request<MentorSearchResult>(`/mentors${query ? `?${query}` : ''}`, {
+      retryOnUnauthorized: false,
+    }),
+
+  mentorDetail: (id: string) =>
+    request<MentorDetail>(`/mentors/${id}`, { retryOnUnauthorized: false }),
+
+  mentorReviews: (id: string, page = 1) =>
+    request<ReviewList>(`/mentors/${id}/reviews?page=${page}`, {
+      retryOnUnauthorized: false,
     }),
 
   // --- Hệ thống -----------------------------------------------------------

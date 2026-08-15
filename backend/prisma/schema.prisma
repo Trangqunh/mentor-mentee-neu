@@ -342,7 +342,11 @@ model MentorProfile {
   autoConfirm            Boolean      @default(false) @map("auto_confirm")
 
   // --- Cột tính sẵn, phục vụ lọc và sắp xếp (BR-21, BR-23, BR-62) ---
+  /// ĐIỂM ĐÃ CÔNG BỐ. Chưa đủ 3 đánh giá thì để NULL (BR-23), nhờ vậy việc sắp
+  /// xếp và lọc theo điểm ở tầng database tự xếp mentor chưa đủ đánh giá xuống
+  /// cuối. Muốn biết điểm thô thì tính lại từ bảng reviews.
   ratingAvg             Decimal? @map("rating_avg") @db.Decimal(3, 2)
+  /// Số đánh giá không bị ẩn. Luôn là số thật, kể cả khi ratingAvg là NULL.
   ratingCount           Int      @default(0) @map("rating_count")
   completedSessionCount Int      @default(0) @map("completed_session_count")
 

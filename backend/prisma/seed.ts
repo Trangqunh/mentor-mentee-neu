@@ -16,6 +16,7 @@ import 'dotenv/config';
 import { hash } from '@node-rs/argon2';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client';
+import { seedDemoData } from './seed-demo';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error('Thiếu biến môi trường DATABASE_URL');
@@ -201,15 +202,20 @@ async function seedAdmin(): Promise<void> {
 }
 
 async function summary(): Promise<void> {
-  const [majors, fields, skills, users] = await Promise.all([
-    prisma.major.count(),
-    prisma.field.count(),
-    prisma.skill.count(),
-    prisma.user.count(),
-  ]);
+  const [majors, fields, skills, users, mentors, sessions, reviews] =
+    await Promise.all([
+      prisma.major.count(),
+      prisma.field.count(),
+      prisma.skill.count(),
+      prisma.user.count(),
+      prisma.mentorProfile.count({ where: { status: 'ACTIVE' } }),
+      prisma.mentoringSession.count(),
+      prisma.review.count(),
+    ]);
   console.log('\nTong ket trong database');
+  console.log(`  danh muc: majors=${majors} fields=${fields} skills=${skills}`);
   console.log(
-    `  majors=${majors}  fields=${fields}  skills=${skills}  users=${users}`,
+    `  du lieu : users=${users} mentor_active=${mentors} sessions=${sessions} reviews=${reviews}`,
   );
 }
 
@@ -217,6 +223,12 @@ async function main(): Promise<void> {
   console.log('=== Seed du lieu nen ===\n');
   await seedCatalog();
   await seedAdmin();
+
+  // Dữ liệu mẫu để phát triển và demo. Đặt SEED_DEMO="false" để bỏ qua.
+  if (process.env.SEED_DEMO !== 'false') {
+    await seedDemoData(prisma);
+  }
+
   await summary();
   console.log('\nXong.');
 }

@@ -11,6 +11,8 @@ export default tseslint.config(
       'dist/**',
       // Code do Prisma sinh tự động, không kiểm tra và không định dạng lại
       'src/generated/**',
+      // Script tiện ích viết bằng Node thuần, nằm ngoài project TypeScript
+      'scripts/**',
     ],
   },
   eslint.configs.recommended,

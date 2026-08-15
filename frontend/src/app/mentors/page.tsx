@@ -1,15 +1,24 @@
 import type { Metadata } from 'next';
-import { ComingSoon } from '@/components/layout/coming-soon';
+import { Suspense } from 'react';
+import { MentorSearch } from './mentor-search';
 
-export const metadata: Metadata = { title: 'Tìm Mentor' };
+export const metadata: Metadata = {
+  title: 'Tìm Mentor',
+  description:
+    'Tìm Mentor theo lĩnh vực, kỹ năng, chuyên ngành và loại mentor. ' +
+    'Sinh viên, cựu sinh viên, giảng viên và người đi làm.',
+};
 
 export default function MentorsPage() {
   return (
-    <ComingSoon
-      code="M-06 · M-07"
-      title="Tìm kiếm Mentor"
-      description="Danh sách Mentor kèm bộ lọc theo lĩnh vực, kỹ năng, chuyên ngành, loại mentor, số năm kinh nghiệm và điểm đánh giá. Bấm vào một Mentor để xem hồ sơ chi tiết và đánh giá."
-      planned="Tuần 1, ngày 6–7"
-    />
+    <Suspense
+      fallback={
+        <p className="mx-auto max-w-6xl px-4 py-10 text-sm text-gray-500">
+          Đang tải…
+        </p>
+      }
+    >
+      <MentorSearch />
+    </Suspense>
   );
 }

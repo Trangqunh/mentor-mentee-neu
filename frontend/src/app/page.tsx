@@ -8,6 +8,7 @@ import {
   UserRoundCheck,
   Users,
 } from 'lucide-react';
+import Link from 'next/link';
 import { ButtonLink } from '@/components/ui/button';
 import { Badge, Card } from '@/components/ui/card';
 
@@ -254,12 +255,13 @@ export default function HomePage() {
 
         <div className="mt-6 flex flex-wrap gap-2.5">
           {FIELDS.map((field) => (
-            <span
+            <Link
               key={field}
+              href={`/mentors?q=${encodeURIComponent(field)}`}
               className="rounded-full border border-gray-200 bg-white px-4 py-2 text-sm text-gray-700 transition-colors hover:border-neu-300 hover:bg-neu-50 hover:text-neu-700"
             >
               {field}
-            </span>
+            </Link>
           ))}
         </div>
       </section>
