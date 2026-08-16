@@ -10,6 +10,23 @@
  */
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
 
+/** Gốc của backend, bỏ phần `/api`. Ảnh tải lên là tệp tĩnh nên nằm ngoài `/api` */
+const MEDIA_ORIGIN = API_URL.replace(/\/api\/?$/, '');
+
+/**
+ * Đổi đường dẫn ảnh trong database thành địa chỉ tải được.
+ *
+ * Backend lưu đường dẫn tương đối (`/uploads/avatars/…`) để dữ liệu không phụ
+ * thuộc cổng hay tên miền. Việc ghép với gốc của API dồn hết vào đây, nên chỉ
+ * một chỗ phải sửa nếu sau này đổi sang lưu ảnh ở dịch vụ ngoài.
+ *
+ * Địa chỉ đầy đủ (`https://…`) được giữ nguyên, phục vụ dữ liệu mẫu trỏ ra ngoài.
+ */
+export function mediaUrl(path: string | null | undefined): string | null {
+  if (!path) return null;
+  return path.startsWith('/') ? `${MEDIA_ORIGIN}${path}` : path;
+}
+
 export interface ApiUser {
   id: string;
   email: string;
@@ -509,14 +526,19 @@ async function request<T>(
   { method = 'GET', body, retryOnUnauthorized = true }: RequestOptions = {},
 ): Promise<T> {
   const headers: Record<string, string> = {};
-  if (body !== undefined) headers['content-type'] = 'application/json';
+  const isForm = body instanceof FormData;
+
+  // Với FormData thì KHÔNG tự đặt content-type: trình duyệt phải tự sinh header
+  // kèm chuỗi phân tách boundary, đặt tay là hỏng phần thân yêu cầu
+  if (body !== undefined && !isForm) headers['content-type'] = 'application/json';
   if (accessToken) headers.authorization = `Bearer ${accessToken}`;
 
   const res = await fetch(`${API_URL}${path}`, {
     method,
     headers,
     credentials: 'include',
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body:
+      body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   });
 
   // Access token hết hạn: thử gia hạn một lần rồi gọi lại
@@ -742,6 +764,20 @@ export const api = {
 
   createBooking: (body: CreateBookingInput) =>
     request<BookedSession>('/bookings', { method: 'POST', body }),
+
+  // --- Ảnh đại diện (BR-11) -----------------------------------------------
+
+  uploadAvatar: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<{ avatarUrl: string }>('/me/avatar', {
+      method: 'POST',
+      body: form,
+    });
+  },
+
+  removeAvatar: () =>
+    request<{ avatarUrl: null }>('/me/avatar', { method: 'DELETE' }),
 
   // --- Lịch hẹn của tôi (M-10, M-11) --------------------------------------
 

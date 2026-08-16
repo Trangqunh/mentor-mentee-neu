@@ -1,6 +1,7 @@
 'use client';
 
 import { Check, Loader2, Star, X } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Avatar } from '@/components/ui/avatar';
@@ -181,6 +182,9 @@ export function MentorProfileForm() {
       {/* Thẻ tổng quan */}
       <Card className="mt-6 p-6">
         <div className="flex items-center gap-4">
+          {/* Chỉ hiện, không cho đổi ở đây. Ảnh nằm trên tài khoản chứ không
+              thuộc riêng hồ sơ Mentor, nên chỗ đổi ảnh đặt ở Hồ sơ của tôi để
+              chỉ có một nơi duy nhất làm việc đó (BR-11) */}
           <Avatar src={profile.avatarUrl} name={profile.fullName} size="xl" />
           <div className="min-w-0">
             <p className="truncate text-lg font-semibold text-gray-900">
@@ -188,6 +192,15 @@ export function MentorProfileForm() {
             </p>
             <p className="truncate text-sm text-gray-600">
               {profile.headline || 'Chưa có tiêu đề nghề nghiệp'}
+            </p>
+            <p className="mt-0.5 text-xs text-gray-500">
+              <Link
+                href="/me/profile"
+                className="font-medium text-neu-600 hover:underline"
+              >
+                Đổi ảnh đại diện
+              </Link>{' '}
+              ở Hồ sơ của tôi
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-3 text-sm text-gray-600">
               <span className="flex items-center gap-1">

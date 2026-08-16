@@ -4,7 +4,7 @@ import { CalendarCheck, Loader2, MailWarning } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
-import { Avatar } from '@/components/ui/avatar';
+import { AvatarEditor } from '@/features/profile/avatar-editor';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
@@ -143,18 +143,27 @@ export function ProfileForm() {
 
       {/* Thẻ tổng quan */}
       <Card className="mt-6 p-6">
-        <div className="flex items-center gap-4">
-          <Avatar src={profile.avatarUrl} name={profile.fullName} size="xl" />
-          <div className="min-w-0">
-            <p className="truncate text-lg font-semibold text-gray-900">
-              {profile.fullName}
-            </p>
-            <p className="truncate text-sm text-gray-600">{profile.email}</p>
-            <p className="mt-1.5 flex items-center gap-1.5 text-sm text-gray-600">
-              <CalendarCheck className="size-4 text-gray-400" aria-hidden />
-              {profile.completedSessionCount} buổi mentoring đã hoàn thành
-            </p>
-          </div>
+        <div className="min-w-0">
+          <p className="truncate text-lg font-semibold text-gray-900">
+            {profile.fullName}
+          </p>
+          <p className="truncate text-sm text-gray-600">{profile.email}</p>
+          <p className="mt-1.5 flex items-center gap-1.5 text-sm text-gray-600">
+            <CalendarCheck className="size-4 text-gray-400" aria-hidden />
+            {profile.completedSessionCount} buổi mentoring đã hoàn thành
+          </p>
+        </div>
+
+        {/* Ảnh đại diện nằm trên `users` nên đổi ở đây là đổi cho cả hai vai:
+            Mentee và Mentor đều dùng chung một ảnh (BR-11) */}
+        <div className="mt-5 border-t border-gray-100 pt-5">
+          <AvatarEditor
+            onChanged={() => {
+              // Nạp lại hồ sơ để thanh mức hoàn thiện tính lại: có ảnh hay
+              // không là một phần của điểm hoàn thiện
+              void api.myProfile().then(setProfile);
+            }}
+          />
         </div>
 
         {/* Mức hoàn thiện hồ sơ */}

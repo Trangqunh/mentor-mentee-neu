@@ -1,11 +1,15 @@
+import { mediaUrl } from '@/lib/api';
 import { cn, initials } from '@/lib/utils';
 
 /**
  * Ảnh đại diện.
  *
- * Có `src` thì hiện ảnh, không có thì hiện chữ cái đầu của tên trên nền màu.
- * Nhờ cách này, khi bổ sung chức năng tải ảnh về sau, chỉ cần lưu được URL vào
- * `users.avatar_url` là mọi chỗ đang dùng Avatar tự hiện ảnh, không phải sửa gì.
+ * Có ảnh thì hiện ảnh, không có thì hiện chữ cái đầu của tên trên nền màu. Ảnh
+ * không bắt buộc (BR-11) nên trường hợp không có ảnh là hoàn toàn bình thường,
+ * không phải trạng thái lỗi hay thiếu.
+ *
+ * `src` nhận cả đường dẫn tương đối do backend lưu (`/uploads/avatars/…`) và
+ * địa chỉ đầy đủ. Việc ghép đường dẫn do `mediaUrl` lo.
  */
 export function Avatar({
   src,
@@ -31,11 +35,16 @@ export function Avatar({
     className,
   );
 
-  if (src) {
-    // Dùng thẻ img thường thay vì next/image: ảnh đại diện nhỏ, đến từ tên miền
-    // ngoài, không cần tối ưu hóa và cấu hình domain cho next/image.
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt={`Ảnh đại diện của ${name}`} className={shared} />;
+  const resolved = mediaUrl(src);
+
+  if (resolved) {
+    // Dùng thẻ img thường thay vì next/image: ảnh đại diện nhỏ, kích thước cố
+    // định, phục vụ từ chính backend của dự án. Dùng next/image ở đây phải khai
+    // báo tên miền trong cấu hình mà không đổi lại được gì.
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={resolved} alt={`Ảnh đại diện của ${name}`} className={shared} />
+    );
   }
 
   return (

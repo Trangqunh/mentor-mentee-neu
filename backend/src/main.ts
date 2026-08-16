@@ -1,17 +1,30 @@
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import { join } from 'node:path';
 import { AppModule } from './app.module';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService);
   const logger = new Logger('Bootstrap');
 
   // Toàn bộ API nằm dưới /api để không đụng route của frontend khi cùng tên miền
   app.setGlobalPrefix('api');
+
+  // Ảnh đại diện người dùng tải lên (BR-11, QĐ-16). Nằm NGOÀI tiền tố /api vì
+  // đây là tệp tĩnh, không phải endpoint — địa chỉ có dạng
+  // http://localhost:3001/uploads/avatars/<tên tệp>
+  app.useStaticAssets(join(process.cwd(), 'uploads'), {
+    prefix: '/uploads/',
+    // Ảnh có tên chứa phần ngẫu nhiên và không bao giờ bị ghi lại, nên cho
+    // trình duyệt giữ lâu trong bộ đệm
+    maxAge: '7d',
+    index: false,
+  });
 
   // Đọc cookie httpOnly chứa refresh token
   app.use(cookieParser());
@@ -60,6 +73,7 @@ async function bootstrap(): Promise<void> {
   logger.log(`API           http://localhost:${port}/api`);
   logger.log(`Tài liệu API  http://localhost:${port}/api/docs`);
   logger.log(`Sức khỏe      http://localhost:${port}/api/health`);
+  logger.log(`Ảnh tải lên   http://localhost:${port}/uploads/avatars/`);
 }
 
 void bootstrap();
