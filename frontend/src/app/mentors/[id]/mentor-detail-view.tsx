@@ -16,7 +16,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Avatar } from '@/components/ui/avatar';
-import { Button, ButtonLink } from '@/components/ui/button';
+import { ButtonLink } from '@/components/ui/button';
 import { Badge, Card } from '@/components/ui/card';
 import { useAuth } from '@/features/auth/auth-context';
 import {
@@ -379,24 +379,33 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
                 </Alert>
               ) : (
                 <>
-                  <Button fullWidth size="lg" disabled>
+                  <ButtonLink
+                    href={
+                      user
+                        ? `/mentors/${mentor.id}/book`
+                        : `/login?next=/mentors/${mentor.id}/book`
+                    }
+                    fullWidth
+                    size="lg"
+                  >
                     Đặt lịch mentoring
-                  </Button>
+                  </ButtonLink>
+
                   <p className="mt-2.5 text-xs leading-relaxed text-gray-500">
-                    Chức năng đặt lịch (M-09) dự kiến hoàn thành ở tuần 2 theo kế
-                    hoạch. Khi có, bạn sẽ chọn chủ đề, giờ hẹn và hình thức trong
-                    3 bước.
+                    {mentor.autoConfirm
+                      ? 'Mentor này tự động xác nhận, buổi hẹn được chốt ngay sau khi bạn gửi.'
+                      : 'Bạn chọn chủ đề, giờ hẹn và mô tả nhu cầu trong 3 bước. Mentor sẽ xác nhận sau.'}
                   </p>
+
                   {!user && (
                     <p className="mt-2 text-xs text-gray-500">
-                      Bạn cần{' '}
-                      <Link
-                        href={`/login?next=/mentors/${mentor.id}`}
-                        className="font-medium text-neu-600 hover:underline"
-                      >
-                        đăng nhập
-                      </Link>{' '}
-                      để đặt lịch.
+                      Bạn cần đăng nhập để đặt lịch — bấm nút trên, xong sẽ quay
+                      lại đúng đây.
+                    </p>
+                  )}
+                  {user && !user.emailVerified && (
+                    <p className="mt-2 text-xs text-accent-600">
+                      Bạn cần xác thực email trước khi đặt lịch (BR-33).
                     </p>
                   )}
                 </>

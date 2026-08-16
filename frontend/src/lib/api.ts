@@ -330,6 +330,63 @@ export interface MentorDetail {
   recentReviews: PublicReview[];
 }
 
+// --- Đặt lịch mentoring (M-09) ---------------------------------------------
+
+/** Hình thức của một buổi cụ thể. Khác `AcceptedMode` vì không có BOTH */
+export type SessionMode = 'ONLINE' | 'OFFLINE';
+
+export interface SlotHold {
+  mentorId: string;
+  startAt: string;
+  endAt: string;
+  /** Hết mốc này thì slot trở lại trống (BR-36) */
+  expiresAt: string;
+  /**
+   * Số giây còn lại do server tính. Đồng hồ đếm ngược dùng số này thay vì tự
+   * trừ `expiresAt` cho giờ máy, để không sai khi đồng hồ máy người dùng lệch.
+   */
+  secondsLeft: number;
+}
+
+export interface BookingCalendar {
+  days: SlotDay[];
+  /** Lượt giữ chỗ còn hiệu lực của chính mình, dùng để dựng lại đồng hồ */
+  hold: SlotHold | null;
+  pendingCount: number;
+  /** BR-35 · Tối đa 3 yêu cầu chờ */
+  pendingLimit: number;
+}
+
+export interface CreateBookingInput {
+  mentorId: string;
+  startAt: string;
+  /** Bỏ trống khi chọn "Chủ đề khác", khi đó phải có `topicText` (BR-38) */
+  topicId?: string | null;
+  topicText?: string | null;
+  mode: SessionMode;
+  goal: string;
+  supportContent: string;
+  menteeMessage?: string | null;
+}
+
+export interface BookedSession {
+  id: string;
+  status: 'PENDING' | 'CONFIRMED';
+  /** true khi Mentor bật tự động xác nhận (BR-40) */
+  autoConfirmed: boolean;
+  mentorId: string;
+  mentorName: string;
+  topicText: string;
+  startAt: string;
+  endAt: string;
+  durationMinutes: number;
+  mode: SessionMode;
+  meetingUrl: string | null;
+  location: string | null;
+  /** Mốc yêu cầu tự hết hạn nếu Mentor không phản hồi. Null khi đã xác nhận */
+  respondBy: string | null;
+}
+
 /** Lỗi từ API, đã lấy sẵn thông báo tiếng Việt do backend trả về */
 export class ApiError extends Error {
   constructor(
@@ -569,6 +626,33 @@ export const api = {
       retryOnUnauthorized: false,
     });
   },
+
+  // --- Đặt lịch mentoring (M-09) ------------------------------------------
+
+  /**
+   * Lịch trống để đặt hẹn. Khác `mentorSlots` ở chỗ cần đăng nhập, nhờ đó slot
+   * mình đang giữ không bị gạch mờ (BR-36c) và biết được số yêu cầu đang chờ.
+   */
+  bookingCalendar: (
+    mentorId: string,
+    range?: { from?: string; to?: string },
+  ) => {
+    const query = new URLSearchParams({ mentorId });
+    if (range?.from) query.set('from', range.from);
+    if (range?.to) query.set('to', range.to);
+    return request<BookingCalendar>(`/bookings/calendar?${query}`);
+  },
+
+  currentHold: () => request<SlotHold | null>('/bookings/holds/current'),
+
+  /** Giữ slot 10 phút để Mentee kịp mô tả nhu cầu (BR-36) */
+  createHold: (body: { mentorId: string; startAt: string }) =>
+    request<SlotHold>('/bookings/holds', { method: 'POST', body }),
+
+  releaseHold: () => request<void>('/bookings/holds', { method: 'DELETE' }),
+
+  createBooking: (body: CreateBookingInput) =>
+    request<BookedSession>('/bookings', { method: 'POST', body }),
 
   // --- Hệ thống -----------------------------------------------------------
   health: () =>
