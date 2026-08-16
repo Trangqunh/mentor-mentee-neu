@@ -27,31 +27,7 @@ import {
   type CreateSlotHoldDto,
   type SlotHoldDto,
 } from './dto/booking.dto';
-
-/** BR-45 · Yêu cầu tự hết hạn sau 72 giờ kể từ lúc gửi */
-const RESPOND_WITHIN_HOURS = 72;
-
-/** BR-45 · … hoặc khi còn 2 giờ trước giờ hẹn, điều nào đến trước */
-const RESPOND_CUTOFF_HOURS = 2;
-
-/** "2026-08-18T12:00:00Z" → "19:00 thứ ba, 18/08/2026" theo giờ Việt Nam */
-function formatVnDateTime(at: Date): string {
-  const parts = new Intl.DateTimeFormat('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    weekday: 'long',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(at);
-
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  return `${get('hour')}:${get('minute')} ${get('weekday')}, ${get(
-    'day',
-  )}/${get('month')}/${get('year')}`;
-}
+import { formatVnDateTime, respondDeadline } from './session-rules';
 
 /**
  * Đặt lịch mentoring (M-09, UC-16) — use case trọng tâm của đề tài.
@@ -339,10 +315,7 @@ export class BookingService {
       location: session.location,
       respondBy: autoConfirm
         ? null
-        : this.respondDeadline(
-            session.createdAt,
-            session.startAt,
-          ).toISOString(),
+        : respondDeadline(session.createdAt, session.startAt).toISOString(),
     };
   }
 
@@ -477,13 +450,6 @@ export class BookingService {
     return this.prisma.mentoringSession.count({
       where: { menteeId, status: 'PENDING' },
     });
-  }
-
-  /** BR-45 · Hết hạn khi đủ 72 giờ, hoặc còn 2 giờ trước giờ hẹn — cái nào trước */
-  private respondDeadline(createdAt: Date, startAt: Date): Date {
-    const byAge = createdAt.getTime() + RESPOND_WITHIN_HOURS * 3_600_000;
-    const byStart = startAt.getTime() - RESPOND_CUTOFF_HOURS * 3_600_000;
-    return new Date(Math.min(byAge, byStart));
   }
 
   /**
