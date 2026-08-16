@@ -153,7 +153,7 @@ erDiagram
 | `email_verified_at` | Thời điểm xác thực email |
 | `password_hash` | Mật khẩu đã băm |
 | `full_name` | Họ và tên |
-| `avatar_url` | Đường dẫn ảnh đại diện |
+| `avatar_url` | Đường dẫn ảnh đại diện. Null nghĩa là chưa có ảnh, giao diện hiện chữ cái đầu của tên (BR-11) |
 | `cohort_year` | Khóa |
 | `major_id` | Chuyên ngành |
 | `bio` | Giới thiệu bản thân |
@@ -208,7 +208,7 @@ erDiagram
 | `ApplicationStatus` | PENDING / APPROVED / REJECTED | Chờ xét / Đã duyệt / Đã từ chối |
 | `SessionMode` | ONLINE / OFFLINE | Trực tuyến / Gặp tại trường |
 | `AcceptedMode` | ONLINE / OFFLINE / BOTH | Chỉ trực tuyến / Chỉ gặp trực tiếp / Cả hai |
-| `SessionStatus` | PENDING / CONFIRMED / RESCHEDULE_PROPOSED / COMPLETED / CANCELLED / REJECTED / EXPIRED / NO_SHOW | Chờ xác nhận / Đã xác nhận / Đã đề xuất giờ khác / Đã hoàn thành / Đã hủy / Đã từ chối / Đã hết hạn / Vắng mặt |
+| `SessionStatus` | PENDING / CONFIRMED / ~~RESCHEDULE_PROPOSED~~ / COMPLETED / CANCELLED / REJECTED / EXPIRED / NO_SHOW | Chờ xác nhận / Đã xác nhận / ~~Đã đề xuất giờ khác~~ / Đã hoàn thành / Đã hủy / Đã từ chối / Đã hết hạn / Vắng mặt. `RESCHEDULE_PROPOSED` **không còn được dùng** sau khi cắt "đề xuất giờ khác" ngày 16/08; giá trị vẫn giữ trong enum để không phải viết migration chỉ để xóa nó |
 | `ActorRole` | MENTEE / MENTOR / ADMIN / SYSTEM | Mentee / Mentor / Quản trị viên / Hệ thống |
 | `AuthTokenType` | EMAIL_VERIFICATION / PASSWORD_RESET | Xác thực email / Đặt lại mật khẩu |
 | `NotificationType` | 7 giá trị | Xem mục 8 của `02-dac-ta-nghiep-vu.md` |

@@ -43,7 +43,8 @@ cho phép Mentee tự phát triển thành Mentor trong tương lai, tạo thàn
 | QĐ-10 | Giữ chỗ khi đặt | **Có giữ chỗ 10 phút.** Khi mentee chọn slot và sang bước mô tả nhu cầu, slot đó được giữ riêng cho mentee trong 10 phút, có đồng hồ đếm ngược trên giao diện. Hết thời gian thì slot tự trả về trạng thái trống. Giữ chỗ là lớp bảo vệ về **trải nghiệm**; lớp bảo vệ về **tính đúng đắn** vẫn là ràng buộc `EXCLUDE` ở QĐ-09 |
 | QĐ-11 | Múi giờ | Lưu `timestamptz` (UTC) trong DB, hiển thị theo `Asia/Ho_Chi_Minh` |
 | QĐ-15 | Nguyên tắc giữ mã nguồn gọn | **Đúng, đủ, sạch — không thêm gì không cần thiết.** Hình thức bảo vệ là mở mã nguồn ra trình bày, nên mọi file phải giải thích được lý do tồn tại. Cụ thể: không thêm thư viện khi vài dòng code là đủ; không tạo lớp trừu tượng cho trường hợp chưa xảy ra; không viết script tiện ích trừ khi nó sửa một vấn đề thật; ưu tiên ít file và mỗi file làm một việc rõ ràng |
-| QĐ-13 | Nhà cung cấp database | **Neon** (PostgreSQL quản lý sẵn, region Singapore). Lý do: chỉ cần Postgres thuần vì hệ thống tự xây Auth trong NestJS; Neon tự thức lại sau thời gian không dùng nên không có rủi ro database bị tạm dừng vào ngày bảo vệ; có tính năng tạo nhánh database để thử migration. Ảnh lưu trên Cloudinary |
+| QĐ-13 | Nhà cung cấp database | **Neon** (PostgreSQL quản lý sẵn, region Singapore). Lý do: chỉ cần Postgres thuần vì hệ thống tự xây Auth trong NestJS; Neon tự thức lại sau thời gian không dùng nên không có rủi ro database bị tạm dừng vào ngày bảo vệ; có tính năng tạo nhánh database để thử migration |
+| QĐ-16 | Nơi lưu ảnh đại diện | **Lưu trên đĩa của máy chạy backend**, thư mục `backend/uploads/avatars`, phục vụ qua đường dẫn tĩnh `/uploads`. Database chỉ giữ đường dẫn trong `users.avatar_url`. Lý do đổi khỏi Cloudinary: xem nhật ký thay đổi ngày 16/08 |
 | QĐ-14 | Quy ước đặt tên trong database | **Tiếng Anh**, bảng số nhiều dạng `snake_case` (`mentoring_sessions`), cột dạng `snake_case` (`start_at`). Model trong Prisma dùng `PascalCase` số ít, thuộc tính dùng `camelCase`, ánh xạ bằng `@map` / `@@map`. Tài liệu `03-thiet-ke-du-lieu.md` có bảng đối chiếu Anh–Việt đầy đủ để dùng trong báo cáo |
 | QĐ-12 | Nguyên tắc quyền của Admin | **Admin có quyền trên *trạng thái*, không có quyền trên *nội dung* do người dùng tạo ra.** Toàn quyền CRUD với danh mục hệ thống; chỉ đổi trạng thái với tài khoản/mentor/đơn/đánh giá; chỉ xem và hủy-khi-vi-phạm với buổi mentoring; không sửa nội dung hồ sơ, không sửa nhận xét, không xem/đổi mật khẩu người dùng |
 
@@ -59,7 +60,7 @@ cho phép Mentee tự phát triển thành Mentor trong tương lai, tạo thàn
 |---|---|---|
 | M-01 | Đăng ký, đăng nhập, xác thực email qua link, quên mật khẩu, đổi mật khẩu, đăng xuất | JWT access + refresh token. Mật khẩu băm bằng Argon2 |
 | M-02 | Phân quyền 3 vai trò MENTEE / MENTOR / ADMIN; một người dùng có thể đồng thời là Mentee và Mentor | Bảng `user_roles` nhiều-nhiều, không dùng cột enum đơn |
-| M-03 | Hồ sơ Mentee: ảnh, họ tên, khóa, chuyên ngành, giới thiệu, kỹ năng, lĩnh vực quan tâm, mục tiêu mentoring | Khóa và chuyên ngành **không bắt buộc** (QĐ-08) |
+| M-03 | Hồ sơ Mentee: ảnh đại diện, họ tên, khóa, chuyên ngành, giới thiệu, kỹ năng, lĩnh vực quan tâm, mục tiêu mentoring | Khóa và chuyên ngành **không bắt buộc** (QĐ-08). Ảnh cũng không bắt buộc: không tải ảnh thì hệ thống hiện chữ cái đầu của tên |
 | M-04 | Hồ sơ Mentor: loại mentor, tiêu đề nghề nghiệp, giới thiệu, kinh nghiệm học tập/làm việc/thực tập, kỹ năng, lĩnh vực mentoring, danh sách chủ đề có thể hỗ trợ | Kinh nghiệm là danh sách nhiều dòng, có loại và mốc thời gian |
 | M-05 | Danh mục Lĩnh vực / Kỹ năng / Chuyên ngành do Admin quản lý (CRUD) | Là bảng dữ liệu, không phải text tự do — điều kiện để lọc hoạt động được |
 
@@ -76,7 +77,7 @@ cho phép Mentee tự phát triển thành Mentor trong tương lai, tạo thàn
 |---|---|---|
 | M-08 | Mentor khai lịch rảnh: khung giờ lặp theo tuần + ngoại lệ nghỉ; chọn **một** thời lượng cố định (30/45/60); bật/tắt tự động xác nhận; khai hình thức nhận (online/offline/cả hai), link họp mặc định, địa điểm mặc định | **Bỏ** ngoại lệ "rảnh thêm ngày lẻ" để tiết kiệm thời gian |
 | M-09 | Wizard đặt lịch **3 bước** cho Mentee: (1) chọn chủ đề, (2) chọn giờ + hình thức, (3) nhập mục tiêu + nội dung cần hỗ trợ + lời nhắn. Kèm **giữ chỗ 10 phút** có đếm ngược, và chặn đặt trùng ở tầng DB | Đặt trước tối thiểu 12 giờ, xem lịch xa tối đa 4 tuần. Không buffer, không bước trượt |
-| M-10 | Mentor phản hồi yêu cầu: Xác nhận / Đề xuất giờ khác / Từ chối kèm lý do. Tự động hết hạn sau 72 giờ không phản hồi | "Đề xuất giờ khác" làm sau cùng; có thể cắt nếu hụt thời gian |
+| M-10 | Mentor phản hồi yêu cầu: Xác nhận / Từ chối kèm lý do. Tự động hết hạn sau 72 giờ không phản hồi | **Đã cắt "Đề xuất giờ khác"** — xem nhật ký thay đổi ngày 16/08 |
 | M-11 | Trang "Lịch hẹn của tôi" cho cả Mentee và Mentor, 4 tab: Chờ xác nhận / Sắp tới / Chờ đánh giá / Đã qua | Cùng một trang, nội dung đổi theo vai trò đang xem |
 | M-12 | Hủy lịch (chỉ khi còn ≥ 24 giờ, bắt buộc nêu lý do, slot được trả về trống) và đánh dấu buổi đã hoàn thành | Mentor bấm hoàn thành; nếu sau 48 giờ không ai bấm thì cron tự chuyển |
 
@@ -85,14 +86,14 @@ cho phép Mentee tự phát triển thành Mentor trong tương lai, tạo thàn
 | # | Chức năng | Ghi chú phạm vi |
 |---|---|---|
 | M-13 | Mentee đánh giá mentor sau buổi hoàn thành: 1–5 sao + nhận xét; mỗi buổi chỉ 1 đánh giá; tự cập nhật điểm trung bình của mentor | Cho sửa trong 24 giờ đầu |
-| M-14 | Mentee gửi đơn đăng ký làm Mentor (có kiểm tra hồ sơ đủ điều kiện trước khi cho gửi); Admin duyệt hoặc từ chối kèm lý do; được nộp lại sau 7 ngày | Điều kiện đủ: có ảnh, giới thiệu ≥ 100 ký tự, ≥ 1 kinh nghiệm, ≥ 1 lĩnh vực, ≥ 1 chủ đề hỗ trợ |
+| M-14 | Mentee gửi đơn đăng ký làm Mentor (có kiểm tra hồ sơ đủ điều kiện trước khi cho gửi); Admin duyệt hoặc từ chối kèm lý do; được nộp lại sau 7 ngày | Điều kiện đủ lấy theo **BR-14**: loại mentor, tiêu đề nghề nghiệp, giới thiệu ≥ 100 ký tự, ≥ 1 kinh nghiệm, ≥ 1 lĩnh vực, ≥ 1 kỹ năng, ≥ 1 chủ đề hỗ trợ. **Ảnh không nằm trong điều kiện** (BR-14 bản 1.4) |
 
 ### Nhóm Quản trị & Thông báo
 
 | # | Chức năng | Ghi chú phạm vi |
 |---|---|---|
 | M-15 | Khu vực quản trị gồm 6 màn hình: quản lý người dùng, quản lý mentor, duyệt đơn đăng ký mentor, quản lý đánh giá, theo dõi buổi mentoring, quản lý danh mục | Chi tiết từng màn hình ở **mục 3.6**. Áp dụng QĐ-12 |
-| M-16 | Thông báo in-app (chuông + trang danh sách) cho 7 mốc: có yêu cầu mới, được xác nhận, bị từ chối, được đề xuất giờ khác, buổi bị hủy, buổi đã hoàn thành, đơn mentor được duyệt/từ chối. Email cho 2 việc: xác thực tài khoản, đặt lại mật khẩu | Nhắc lịch 24h/1h qua email chuyển sang SHOULD |
+| M-16 | Thông báo in-app (chuông + trang danh sách) cho 6 mốc: có yêu cầu mới, được xác nhận, bị từ chối, buổi bị hủy, buổi đã hoàn thành, đơn mentor được duyệt/từ chối. Email cho 2 việc: xác thực tài khoản, đặt lại mật khẩu | Từ 7 mốc còn 6 do cắt "đề xuất giờ khác" (N-04). Nhắc lịch 24h/1h qua email chuyển sang SHOULD |
 
 ### 3.6 Chi tiết khu vực quản trị (M-15)
 
@@ -157,6 +158,8 @@ Ghi vào mục "Hạn chế và hướng phát triển" của báo cáo.
 
 | Ngày | Thay đổi | Lý do |
 |---|---|---|
+| 16/08/2026 | **Cắt hẳn "Đề xuất giờ khác"** khỏi M-10. Bỏ UC-19, UC-20, BR-46, thông báo N-04, công việc định kỳ J-03; M-16 từ 7 mốc thông báo còn 6; tuần 3 ngày 7 trong kế hoạch để trống làm dự phòng | Đây là mục đã được đánh dấu "cắt được" từ bản chốt đầu. Nó kéo theo một trạng thái riêng `RESCHEDULE_PROPOSED`, một luồng qua lại hai chiều giữa hai bên, một mốc hết hạn 48 giờ riêng và một công việc định kỳ riêng — ước tính 1 ngày làm việc cho một tình huống mà Mentor xử lý được bằng cách từ chối kèm lời nhắn "bạn đặt lại giúp mình giờ khác". Thời gian dồn cho M-15 (6 màn hình quản trị), là khối lớn nhất còn lại. Giá trị `RESCHEDULE_PROPOSED` vẫn giữ trong enum và trong ràng buộc `EXCLUDE` của database: không bản ghi nào dùng tới, nhưng bỏ đi thì phải viết thêm một migration chỉ để xóa một giá trị enum |
+| 16/08/2026 | **Nhận lại chức năng tải ảnh đại diện** vào M-03 và M-04, và **đổi nơi lưu từ Cloudinary sang đĩa của máy chạy backend** (QĐ-16 mới, BR-11 sửa theo) | Hai lý do. Thứ nhất, tải ảnh bị hoãn ở bản 1.4 vì sợ hụt thời gian, nhưng tiến độ đang sớm hơn kế hoạch nên làm được, và người dùng có thể tự đổi ảnh bất cứ lúc nào. Ảnh vẫn **không bắt buộc** — không tải thì hiện chữ cái đầu của tên như hiện tại, nên BR-14 giữ nguyên bản 1.4 (ảnh không phải điều kiện gửi đơn làm Mentor). Thứ hai, Cloudinary được chọn khi còn kế hoạch triển khai công khai; kế hoạch đó đã bỏ (W-11), nên tiền đề của lựa chọn không còn. Lưu trên đĩa thì không cần tài khoản dịch vụ ngoài, không cần khóa API, và ảnh vẫn hiện được khi demo mà máy không có mạng — một rủi ro thật của buổi bảo vệ. Việc lưu ảnh gói trong một service riêng nên đổi sang Cloudinary về sau chỉ sửa một file |
 | 11/08/2026 | Chốt phạm vi lần đầu | — |
 | 11/08/2026 | Thêm QĐ-12 (nguyên tắc quyền Admin); mở rộng M-15 thành mục 3.6 với 7 màn hình A-01…A-07; **bổ sung A-06 Theo dõi buổi mentoring vào MUST** | Tài liệu nghiệp vụ gốc (mục 2.3) có yêu cầu Admin theo dõi hoạt động mentoring nhưng bản chốt đầu đã bỏ sót. Chi phí ~0,5 ngày, xếp vào tuần 3 ngày 5 |
 | 11/08/2026 | **Làm nhẹ nghiệp vụ đặt lịch.** Sửa QĐ-03 (một thời lượng cố định thay vì ba), QĐ-04 (chia ô liên tiếp thay vì trượt tìm chỗ), QĐ-10 (bỏ giữ chỗ); M-08 và M-09 sửa theo; wizard từ 4 bước còn 3 bước; bỏ buffer 15 phút, bỏ bước trượt 15 phút, bỏ cơ chế giữ chỗ 10 phút; hạn mức yêu cầu chờ gộp còn 1 quy tắc; xem lịch xa 8 tuần → 4 tuần | Thuật toán tính khung giờ trống trong bản 1.0 quá phức tạp để trình bày trước hội đồng. Bản mới chỉ còn 6 dòng giả mã và vẽ được bằng một hình. Tiết kiệm ước tính **1,5 ngày** lập trình. Các ràng buộc còn giữ đều chỉ 1–2 dòng code và dễ giải thích |
@@ -211,7 +214,7 @@ không làm hết backend rồi mới làm frontend.
 | 4 | M-15 phần 1: A-02 người dùng, A-03 mentor, A-07 danh mục |
 | 5 | M-15 phần 2: A-04 duyệt đơn, A-05 đánh giá, **A-06 theo dõi buổi mentoring** |
 | 6 | M-16 Thông báo in-app + 2 email |
-| 7 | M-10 "Đề xuất giờ khác" — **cắt được nếu chậm tiến độ** |
+| 7 | ~~M-10 "Đề xuất giờ khác"~~ **đã cắt (16/08)** — ngày này để dự phòng cho phần chậm |
 
 ### Tuần 4 — Ổn định và báo cáo
 

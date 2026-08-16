@@ -77,8 +77,8 @@ ngữ cảnh "Tôi là Mentee / Tôi là Mentor", và các trang lịch hẹn đ
 | UC-16 | **Đặt lịch mentoring** | Mentee | MUST |
 | UC-17 | Mentor xác nhận yêu cầu | Mentor | MUST |
 | UC-18 | Mentor từ chối yêu cầu | Mentor | MUST |
-| UC-19 | Mentor đề xuất giờ khác | Mentor | MUST (cắt được) |
-| UC-20 | Mentee phản hồi đề xuất giờ khác | Mentee | MUST (cắt được) |
+| ~~UC-19~~ | ~~Mentor đề xuất giờ khác~~ | Mentor | **ĐÃ CẮT (16/08)** |
+| ~~UC-20~~ | ~~Mentee phản hồi đề xuất giờ khác~~ | Mentee | **ĐÃ CẮT (16/08)** |
 | UC-21 | Xem lịch hẹn của tôi | Mentee, Mentor | MUST |
 | UC-22 | Hủy buổi hẹn | Mentee, Mentor | MUST |
 | UC-23 | Đánh dấu buổi hoàn thành / vắng mặt | Mentor | MUST |
@@ -499,7 +499,7 @@ hoặc nhiều ngoại lệ: **UC-01, UC-11, UC-14, UC-16, UC-17, UC-22, UC-24, 
 
 | Mã | Quy tắc |
 |---|---|
-| BR-11 | Ảnh đại diện tối đa 2 MB, định dạng jpg / png / webp; lưu trên Cloudinary, DB chỉ giữ URL |
+| BR-11 | Ảnh đại diện **không bắt buộc** — không có ảnh thì hệ thống hiện chữ cái đầu của tên. Nếu tải lên: tối đa **2 MB**, định dạng **jpg / png / webp**, kiểm định dạng bằng chữ ký nhị phân của tệp chứ không tin phần mở rộng hay `Content-Type` do client khai. Lưu trên đĩa của máy chạy backend (QĐ-16), DB chỉ giữ đường dẫn. Người dùng đổi hoặc xóa ảnh được bất cứ lúc nào; đổi ảnh thì tệp cũ bị xóa để không tích rác |
 | BR-12 | Giới thiệu bản thân: Mentee tối đa 1000 ký tự, Mentor tối đa 2000 ký tự |
 | BR-13 | Khóa và chuyên ngành của Mentee **không bắt buộc** và **không được xác thực** (theo QĐ-08) |
 | BR-14 | Hồ sơ đủ điều kiện gửi đơn làm Mentor phải có đồng thời: **loại mentor**, **tiêu đề nghề nghiệp**, **giới thiệu ≥ 100 ký tự**, **≥ 1 kinh nghiệm**, **≥ 1 lĩnh vực mentoring**, **≥ 1 kỹ năng**, **≥ 1 chủ đề có thể hỗ trợ**. *Ảnh đại diện đã được bỏ khỏi danh sách này — xem nhật ký thay đổi bản 1.4.* |
@@ -564,7 +564,7 @@ hoặc nhiều ngoại lệ: **UC-01, UC-11, UC-14, UC-16, UC-17, UC-22, UC-24, 
 | BR-43 | Chỉ mentor của buổi hẹn đó được phản hồi, và chỉ khi buổi ở trạng thái PENDING |
 | BR-44 | Từ chối bắt buộc nêu lý do, tối thiểu 10 ký tự |
 | BR-45 | Yêu cầu tự hết hạn (EXPIRED) khi xảy ra điều nào đến trước: đủ **72 giờ** kể từ lúc gửi, hoặc còn **2 giờ** trước giờ bắt đầu buổi hẹn |
-| BR-46 | Đề xuất giờ khác: mentor chọn một khung giờ trống khác của mình. Buổi chuyển RESCHEDULE_PROPOSED, khung giờ mới được giữ, khung giờ cũ được nhả. Mentee có **48 giờ** để phản hồi, không phản hồi thì buổi chuyển CANCELLED |
+| ~~BR-46~~ | ~~Đề xuất giờ khác: mentor chọn một khung giờ trống khác của mình…~~ **ĐÃ CẮT (16/08)** — Mentor muốn đổi giờ thì từ chối kèm lời nhắn để Mentee đặt lại, giống cách xử lý của BR-56 với buổi đã xác nhận |
 | BR-47 | Khi xác nhận: buổi Online bắt buộc có link họp, buổi Offline bắt buộc có địa điểm |
 
 ### 4.8 Vòng đời buổi hẹn
@@ -667,16 +667,14 @@ gộp thành một vòng đời duy nhất.
                     │           ║  Đã hết hạn ║
                     │           ╚════════════╝
                     │
-                    │   mentor đề xuất giờ khác (UC-19, BR-46)
-                    │   ← chỉ từ PENDING
-                    │        ╔══════════════════════╗
-                    │        ║ RESCHEDULE_PROPOSED  ║
-                    │        ║   Đã đề xuất giờ khác ║
-                    │        ╚═══╤══════════════╤═══╝
-                    │            │              │
-                    │  mentee đồng ý            │ mentee từ chối
-                    │  ──────────┘              │ hoặc quá 48h
-                    │  (về CONFIRMED)           ▼
+                    │   ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐
+                    │     RESCHEDULE_PROPOSED · ĐÃ CẮT 16/08
+                    │   │ Không còn đường chuyển nào tới đây. │
+                    │     Giá trị vẫn nằm trong enum của
+                    │   │ database, nhưng không bản ghi nào   │
+                    │     dùng tới. Xem nhật ký thay đổi 1.6.
+                    │   └ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
+                    │
                     │                    ╔═══════════╗
                     ├───────────────────►║ CANCELLED ║
                     │  một bên hủy       ║  Đã hủy   ║
@@ -712,10 +710,10 @@ gộp thành một vòng đời duy nhất.
 | PENDING | CONFIRMED | Mentor | Có link họp hoặc địa điểm (BR-47) |
 | PENDING | REJECTED | Mentor | Có lý do ≥ 10 ký tự (BR-44) |
 | PENDING | EXPIRED | Hệ thống | Quá 72h, hoặc còn 2h trước giờ hẹn (BR-45) |
-| PENDING | RESCHEDULE_PROPOSED | Mentor | Chọn được khung giờ trống khác (BR-46) |
+| ~~PENDING~~ | ~~RESCHEDULE_PROPOSED~~ | — | **ĐÃ CẮT (16/08)** — không còn đường chuyển nào tới trạng thái này |
 | PENDING | CANCELLED | Mentee | Còn ≥ 24h (BR-48) |
-| RESCHEDULE_PROPOSED | CONFIRMED | Mentee | Đồng ý giờ mới |
-| RESCHEDULE_PROPOSED | CANCELLED | Mentee / Hệ thống | Từ chối, hoặc quá 48h (BR-46) |
+| ~~RESCHEDULE_PROPOSED~~ | ~~CONFIRMED~~ | — | **ĐÃ CẮT (16/08)** |
+| ~~RESCHEDULE_PROPOSED~~ | ~~CANCELLED~~ | — | **ĐÃ CẮT (16/08)** |
 | CONFIRMED | CANCELLED | Mentee / Mentor / Admin | Còn ≥ 24h; Admin không bị điều kiện này (BR-48, BR-72) |
 | CONFIRMED | COMPLETED | Mentor / Hệ thống | Sau giờ kết thúc; hoặc tự động sau 48h (BR-52, BR-53) |
 | CONFIRMED | NO_SHOW | Mentor | Trong 48h sau giờ kết thúc, có lý do (BR-54) |
@@ -727,7 +725,7 @@ COMPLETED, NO_SHOW.
 
 | Tab | Trạng thái được hiển thị |
 |---|---|
-| Chờ xác nhận | PENDING, RESCHEDULE_PROPOSED |
+| Chờ xác nhận | PENDING |
 | Sắp tới | CONFIRMED và giờ bắt đầu còn ở tương lai |
 | Chờ đánh giá | COMPLETED, chưa có đánh giá, trong 14 ngày *(chỉ hiện với Mentee)* |
 | Đã qua | COMPLETED (đã đánh giá hoặc quá 14 ngày), CANCELLED, REJECTED, EXPIRED, NO_SHOW, và CONFIRMED đã trôi qua giờ |
@@ -990,7 +988,7 @@ Ký hiệu: **X** = được phép · **X\*** = chỉ với dữ liệu của ch
 | Xem hồ sơ mentee | – | X\* | X\* (chỉ mentee đã đặt lịch với mình) | X (chỉ đọc) |
 | Thiết lập lịch rảnh | – | – | X\* | – |
 | Đặt lịch mentoring | – | X | X (với mentor khác) | – |
-| Xác nhận / từ chối / đề xuất giờ khác | – | – | X\* | – |
+| Xác nhận / từ chối yêu cầu | – | – | X\* | – |
 | Hủy buổi hẹn | – | X\* | X\* | X (mọi buổi, BR-72) |
 | Đánh dấu hoàn thành / vắng mặt | – | – | X\* | – |
 | Đánh giá mentor | – | X\* | X\* | – |
@@ -1023,7 +1021,7 @@ Bảy mốc thông báo in-app theo BR-75. Cột Email chỉ có dấu ở hai v
 | N-01 | Có yêu cầu mentoring mới | Mentor | X | – | Tab Chờ xác nhận |
 | N-02 | Yêu cầu được xác nhận | Mentee | X | – | Chi tiết buổi hẹn |
 | N-03 | Yêu cầu bị từ chối (kèm lý do) | Mentee | X | – | Trang tìm kiếm mentor |
-| N-04 | Mentor đề xuất giờ khác | Mentee | X | – | Chi tiết buổi hẹn |
+| ~~N-04~~ | ~~Mentor đề xuất giờ khác~~ | – | – | – | **ĐÃ CẮT (16/08)** |
 | N-05 | Buổi hẹn bị hủy (nêu ai hủy, lý do) | Bên còn lại | X | – | Tab Đã qua |
 | N-06 | Buổi hẹn đã hoàn thành | Mentee (kèm nhắc đánh giá) và Mentor | X | – | Form đánh giá |
 | N-07 | Đơn làm mentor được duyệt / bị từ chối | Người gửi đơn | X | – | Trang lịch rảnh hoặc trang hồ sơ |
@@ -1042,7 +1040,7 @@ và việc mentee gửi đánh giá không thông báo cho mentor ngay mà gộp
 |---|---|---|---|
 | J-01 | Dọn lượt giữ chỗ hết hạn | 1 phút | Xóa các lượt giữ chỗ đã quá 10 phút (BR-36) |
 | J-02 | Cho yêu cầu hết hạn | 15 phút | Buổi PENDING quá 72 giờ, hoặc còn dưới 2 giờ trước giờ bắt đầu → EXPIRED (BR-45) |
-| J-03 | Hết hạn đề xuất giờ khác | 1 giờ | Buổi RESCHEDULE_PROPOSED quá 48 giờ không phản hồi → CANCELLED (BR-46) |
+| ~~J-03~~ | ~~Hết hạn đề xuất giờ khác~~ | – | **ĐÃ CẮT (16/08)** cùng BR-46 |
 | J-04 | Tự động hoàn thành buổi | 1 giờ | Buổi CONFIRMED đã quá 48 giờ kể từ giờ kết thúc → COMPLETED (BR-53) |
 | J-05 | Dọn token hết hạn | 1 ngày | Xóa token xác thực email, token đặt lại mật khẩu, refresh token đã quá hạn |
 
@@ -1061,6 +1059,7 @@ tiến trình bất kỳ lúc nào.
 
 | Ngày | Phiên bản | Thay đổi |
 |---|---|---|
+| 16/08/2026 | 1.6 | **Cắt hẳn "Đề xuất giờ khác":** UC-19, UC-20, BR-46, thông báo N-04, công việc định kỳ J-03 đều đánh dấu ĐÃ CẮT; sơ đồ trạng thái ở mục 5.1 bỏ nhánh `RESCHEDULE_PROPOSED`; bảng chuyển trạng thái bỏ 3 dòng liên quan; mục 5.2 tab "Chờ xác nhận" chỉ còn PENDING; ma trận phân quyền sửa theo. **BR-11 viết lại:** nói rõ ảnh không bắt buộc, kiểm định dạng bằng chữ ký nhị phân của tệp thay vì tin `Content-Type`, và đổi nơi lưu từ Cloudinary sang đĩa của máy chạy backend. Lý do của cả hai thay đổi ghi ở mục 6 của `01-pham-vi-du-an.md` |
 | 16/08/2026 | 1.5 | **BR-39 bổ sung giới hạn trên 1000 ký tự** cho Mục tiêu và Nội dung cần hỗ trợ. Bản 1.0 chỉ nêu mức tối thiểu 20 ký tự mà không nêu mức tối đa, nên khi lập trình UC-16 không có con số để tra. Lấy đúng mức 1000 đã dùng cho Lời nhắn trong cùng quy tắc, không đặt ra con số mới |
 | 11/08/2026 | 1.0 | Bản đầu: 32 use case, 8 use case đặc tả chi tiết, 80 quy tắc nghiệp vụ, 4 máy trạng thái, thuật toán tính khung giờ trống, ma trận phân quyền, ma trận thông báo, 5 công việc tự động |
 | 12/08/2026 | 1.4 | **BR-14 bỏ điều kiện "có ảnh đại diện"**, thay bằng "có tiêu đề nghề nghiệp". Lý do: chức năng tải ảnh đã được hoãn (dùng chữ cái đầu tên thay thế), nếu giữ điều kiện này thì không người dùng nào đủ điều kiện gửi đơn làm Mentor. Tiêu đề nghề nghiệp là thông tin Mentee thấy đầu tiên ở kết quả tìm kiếm nên xứng đáng là điều kiện bắt buộc. Checklist ở UC-26 sửa theo |
