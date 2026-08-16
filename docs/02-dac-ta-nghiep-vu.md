@@ -552,7 +552,7 @@ hoặc nhiều ngoại lệ: **UC-01, UC-11, UC-14, UC-16, UC-17, UC-22, UC-24, 
 | BR-36d | Giữ chỗ là biện pháp **cải thiện trải nghiệm**, không phải biện pháp bảo đảm tính đúng đắn. Tính đúng đắn do BR-37 bảo đảm. Không được bỏ BR-37 vì đã có BR-36 |
 | BR-37 | Chống trùng giờ thực thi ở **tầng database** bằng ràng buộc `EXCLUDE` trên `tstzrange`, áp riêng cho mentor và cho mentee. Không dựa vào kiểm tra ở tầng ứng dụng |
 | BR-38 | Chủ đề buổi hẹn: chọn từ danh sách chủ đề của mentor, hoặc chọn "Chủ đề khác" rồi tự nhập tối đa 200 ký tự |
-| BR-39 | Mục tiêu và Nội dung cần hỗ trợ đều bắt buộc, mỗi phần tối thiểu 20 ký tự. Lời nhắn không bắt buộc, tối đa 1000 ký tự |
+| BR-39 | Mục tiêu và Nội dung cần hỗ trợ đều bắt buộc, mỗi phần tối thiểu 20 và tối đa 1000 ký tự. Lời nhắn không bắt buộc, tối đa 1000 ký tự |
 | BR-40 | Mentor bật tự động xác nhận → buổi hẹn được tạo ở trạng thái CONFIRMED. Ngược lại → PENDING |
 | BR-41 | Hình thức mentee chọn phải nằm trong các hình thức mentor nhận |
 | BR-42 | Thời lượng buổi do cấu hình của mentor quyết định, mentee không chọn. Backend luôn tính giờ kết thúc từ giờ bắt đầu cộng thời lượng của mentor, **không** nhận giờ kết thúc từ phía client |
@@ -1061,6 +1061,7 @@ tiến trình bất kỳ lúc nào.
 
 | Ngày | Phiên bản | Thay đổi |
 |---|---|---|
+| 16/08/2026 | 1.5 | **BR-39 bổ sung giới hạn trên 1000 ký tự** cho Mục tiêu và Nội dung cần hỗ trợ. Bản 1.0 chỉ nêu mức tối thiểu 20 ký tự mà không nêu mức tối đa, nên khi lập trình UC-16 không có con số để tra. Lấy đúng mức 1000 đã dùng cho Lời nhắn trong cùng quy tắc, không đặt ra con số mới |
 | 11/08/2026 | 1.0 | Bản đầu: 32 use case, 8 use case đặc tả chi tiết, 80 quy tắc nghiệp vụ, 4 máy trạng thái, thuật toán tính khung giờ trống, ma trận phân quyền, ma trận thông báo, 5 công việc tự động |
 | 12/08/2026 | 1.4 | **BR-14 bỏ điều kiện "có ảnh đại diện"**, thay bằng "có tiêu đề nghề nghiệp". Lý do: chức năng tải ảnh đã được hoãn (dùng chữ cái đầu tên thay thế), nếu giữ điều kiện này thì không người dùng nào đủ điều kiện gửi đơn làm Mentor. Tiêu đề nghề nghiệp là thông tin Mentee thấy đầu tiên ở kết quả tìm kiếm nên xứng đáng là điều kiện bắt buộc. Checklist ở UC-26 sửa theo |
 | 11/08/2026 | 1.3 | Mục 5.3 viết lại: máy trạng thái hồ sơ Mentor từ 3 lên **5 trạng thái**, thêm `DRAFT` và `PENDING`. Phát hiện khi thiết kế dữ liệu ở bước 3: BR-14 buộc người dùng khai xong hồ sơ mentor trước khi gửi đơn, nên bản ghi hồ sơ phải tồn tại từ trước lúc Admin duyệt. Đồng thời làm rõ việc Admin từ chối đơn thì hồ sơ quay về `DRAFT`, kết quả xét đơn ghi riêng ở `mentor_applications` |

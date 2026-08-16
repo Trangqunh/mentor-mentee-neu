@@ -37,7 +37,8 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
   // UNIQUE
   users_email_key: 'Email hoặc mật khẩu không hợp lệ.',
   users_email_lower_key: 'Email hoặc mật khẩu không hợp lệ.',
-  one_hold_per_mentee:
+  // BR-36b · Tên do Prisma sinh cho `@unique` trên `mentee_id`
+  slot_holds_mentee_id_key:
     'Bạn đang giữ một khung giờ khác. Hãy hoàn tất hoặc bỏ trước.',
   one_pending_application_per_user:
     'Bạn đã có một đơn đăng ký Mentor đang chờ xét.',

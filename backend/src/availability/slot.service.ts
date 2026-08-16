@@ -223,17 +223,21 @@ export class SlotService {
   }
 
   /**
-   * Kiểm tra một mốc giờ có thật sự là slot đặt được không.
+   * Tìm slot bắt đầu đúng vào một mốc giờ.
    *
-   * Dùng khi mentee gửi yêu cầu đặt lịch (M-09): không tin mốc giờ client gửi
-   * lên, mà tính lại từ lịch rảnh của mentor. Ngăn việc gửi thẳng lên API một
-   * mốc giờ nằm ngoài lịch.
+   * Dùng khi mentee giữ chỗ hoặc gửi yêu cầu đặt lịch (M-09): không tin mốc giờ
+   * client gửi lên, mà tính lại từ lịch rảnh của mentor. Nhờ vậy không ai gửi
+   * thẳng lên API một mốc giờ nằm ngoài lịch, lệch ô, hoặc rơi vào ngày nghỉ.
+   *
+   * Trả về `null` khi mốc giờ không phải đầu một slot nào. Trả về slot kèm cờ
+   * `available` và `reason` khi có, để bên gọi báo lỗi đúng nguyên nhân thay vì
+   * một câu chung chung.
    */
-  async isBookableStart(
+  async findSlot(
     mentorId: string,
     startAt: Date,
     viewerId?: string,
-  ): Promise<boolean> {
+  ): Promise<Slot | null> {
     const date = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Ho_Chi_Minh',
     }).format(startAt);
@@ -241,8 +245,10 @@ export class SlotService {
     const days = await this.getSlots(mentorId, date, date, viewerId);
     const target = startAt.toISOString();
 
-    return days.some((d) =>
-      d.slots.some((s) => s.startAt === target && s.available),
-    );
+    for (const day of days) {
+      const found = day.slots.find((s) => s.startAt === target);
+      if (found) return found;
+    }
+    return null;
   }
 }

@@ -6,6 +6,7 @@ import { AvailabilityModule } from './availability/availability.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { MentorsModule } from './mentors/mentors.module';
 import { ProfilesModule } from './profiles/profiles.module';
+import { SessionsModule } from './sessions/sessions.module';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
@@ -29,6 +30,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ProfilesModule,
     AvailabilityModule,
     MentorsModule,
+    SessionsModule,
   ],
   controllers: [HealthController],
   providers: [
