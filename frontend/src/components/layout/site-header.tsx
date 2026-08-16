@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  CalendarCheck,
   CalendarClock,
   ChevronDown,
   GraduationCap,
@@ -184,10 +185,15 @@ export function SiteHeader() {
                     )}
                   </div>
 
-                  {/* Khu vực Mentee — ai đăng nhập cũng có */}
+                  {/* Khu vực Mentee — ai đăng nhập cũng có.
+                      Lịch hẹn dùng chung cho cả hai vai nên đặt ở đây, trong
+                      trang có công tắc chuyển vai (BR-02). */}
                   <MenuSection label="Mentee" />
                   <MenuLink href="/me/profile" icon={User}>
                     Hồ sơ của tôi
+                  </MenuLink>
+                  <MenuLink href="/me/sessions" icon={CalendarCheck}>
+                    Lịch hẹn của tôi
                   </MenuLink>
 
                   {/* Khu vực Mentor.

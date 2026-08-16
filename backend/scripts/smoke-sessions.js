@@ -216,8 +216,12 @@ async function cleanup() {
   check('dat duoc buoi hen -> PENDING', s1.status === 'PENDING');
 
   r = await listTab(A.token, 'MENTEE', 'PENDING');
-  check('buoi hien o tab Cho xac nhan', r.body.total === 1 && r.body.items[0].id === s1.id);
-  check('so luong tab Cho xac nhan = 1', r.body.counts.pending === 1);
+  check(
+    'buoi hien o tab Cho xac nhan',
+    r.body?.total === 1 && r.body?.items?.[0]?.id === s1.id,
+    `status=${r.status} body=${JSON.stringify(r.body).slice(0, 300)}`,
+  );
+  check('so luong tab Cho xac nhan = 1', r.body?.counts?.pending === 1);
 
   let item = r.body.items[0];
   check('vai cua nguoi xem la MENTEE', item.viewerRole === 'MENTEE');

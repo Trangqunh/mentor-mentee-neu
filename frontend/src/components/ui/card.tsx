@@ -26,7 +26,7 @@ export function Badge({
   className,
 }: {
   children: ReactNode;
-  tone?: 'neutral' | 'blue' | 'yellow' | 'green';
+  tone?: 'neutral' | 'blue' | 'yellow' | 'green' | 'red';
   className?: string;
 }) {
   const tones = {
@@ -34,6 +34,8 @@ export function Badge({
     blue: 'bg-neu-50 text-neu-700',
     yellow: 'bg-accent-50 text-accent-600',
     green: 'bg-green-50 text-green-700',
+    // Dùng cho các trạng thái buổi hẹn không thành: bị từ chối, vắng mặt
+    red: 'bg-red-50 text-red-700',
   };
 
   return (

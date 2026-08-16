@@ -387,6 +387,95 @@ export interface BookedSession {
   respondBy: string | null;
 }
 
+// --- Lịch hẹn của tôi (M-10, M-11) -----------------------------------------
+
+export type SessionStatus =
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'RESCHEDULE_PROPOSED'
+  | 'COMPLETED'
+  | 'CANCELLED'
+  | 'REJECTED'
+  | 'EXPIRED'
+  | 'NO_SHOW';
+
+export type SessionViewRole = 'MENTEE' | 'MENTOR';
+
+/**
+ * Bốn tab của trang Lịch hẹn. Nghĩa của TO_REVIEW đổi theo vai: Mentee cần viết
+ * đánh giá, còn Mentor cần chốt kết quả buổi đã diễn ra.
+ */
+export type SessionTab = 'PENDING' | 'UPCOMING' | 'TO_REVIEW' | 'PAST';
+
+export interface SessionParty {
+  id: string;
+  fullName: string;
+  avatarUrl: string | null;
+  /** Có khi bên kia là Mentor */
+  headline: string | null;
+  /** Có khi bên kia là Mentee */
+  cohortYear: number | null;
+  majorName: string | null;
+}
+
+export interface SessionItem {
+  id: string;
+  status: SessionStatus;
+  /** Vai của người đang xem trong buổi này */
+  viewerRole: SessionViewRole;
+  party: SessionParty;
+
+  topicText: string;
+  goal: string;
+  supportContent: string;
+  menteeMessage: string | null;
+
+  startAt: string;
+  endAt: string;
+  durationMinutes: number;
+  mode: SessionMode;
+
+  meetingUrl: string | null;
+  location: string | null;
+  mentorNote: string | null;
+  rejectReason: string | null;
+  cancelReason: string | null;
+  cancelledByRole: 'MENTEE' | 'MENTOR' | 'ADMIN' | 'SYSTEM' | null;
+  autoConfirmed: boolean;
+
+  /** Mốc yêu cầu tự hết hạn (BR-45). Chỉ có khi đang PENDING */
+  respondBy: string | null;
+  hasReview: boolean;
+  /** BR-48 · Backend tính sẵn để hai bên thấy giống nhau */
+  canCancel: boolean;
+  /** BR-43 · Người đang xem có được xác nhận/từ chối không */
+  canRespond: boolean;
+  createdAt: string;
+}
+
+export interface SessionTabCounts {
+  pending: number;
+  upcoming: number;
+  toReview: number;
+  past: number;
+}
+
+export interface SessionList {
+  items: SessionItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  counts: SessionTabCounts;
+}
+
+export interface ConfirmSessionInput {
+  /** Bỏ trống thì backend lấy link mặc định trong hồ sơ Mentor (BR-47) */
+  meetingUrl?: string | null;
+  location?: string | null;
+  mentorNote?: string | null;
+}
+
 /** Lỗi từ API, đã lấy sẵn thông báo tiếng Việt do backend trả về */
 export class ApiError extends Error {
   constructor(
@@ -653,6 +742,34 @@ export const api = {
 
   createBooking: (body: CreateBookingInput) =>
     request<BookedSession>('/bookings', { method: 'POST', body }),
+
+  // --- Lịch hẹn của tôi (M-10, M-11) --------------------------------------
+
+  mySessions: (params: {
+    role: SessionViewRole;
+    tab: SessionTab;
+    page?: number;
+  }) => {
+    const query = new URLSearchParams({ role: params.role, tab: params.tab });
+    if (params.page && params.page > 1) query.set('page', String(params.page));
+    return request<SessionList>(`/me/sessions?${query}`);
+  },
+
+  sessionDetail: (id: string) => request<SessionItem>(`/me/sessions/${id}`),
+
+  /** UC-17 · Mentor xác nhận yêu cầu */
+  confirmSession: (id: string, body: ConfirmSessionInput) =>
+    request<SessionItem>(`/me/sessions/${id}/confirm`, {
+      method: 'POST',
+      body,
+    }),
+
+  /** UC-18 · Mentor từ chối, bắt buộc nêu lý do (BR-44) */
+  rejectSession: (id: string, reason: string) =>
+    request<SessionItem>(`/me/sessions/${id}/reject`, {
+      method: 'POST',
+      body: { reason },
+    }),
 
   // --- Hệ thống -----------------------------------------------------------
   health: () =>
