@@ -8,6 +8,7 @@ import { JobsModule } from './jobs/jobs.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { MentorsModule } from './mentors/mentors.module';
 import { ProfilesModule } from './profiles/profiles.module';
+import { ReviewsModule } from './reviews/reviews.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
@@ -33,6 +34,7 @@ import { PrismaModule } from './prisma/prisma.module';
     AvailabilityModule,
     MentorsModule,
     SessionsModule,
+    ReviewsModule,
     AvatarModule,
     JobsModule,
   ],

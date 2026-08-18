@@ -7,6 +7,7 @@ import {
   type SlotDay,
 } from '../availability/slot.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { MIN_REVIEWS_TO_PUBLISH_RATING } from '../reviews/review-rules';
 import type { Prisma } from '../generated/prisma/client';
 import type {
   MentorDetailDto,
@@ -19,8 +20,14 @@ import {
   type SearchMentorsDto,
 } from './dto/search-mentors.dto';
 
-/** BR-23 · Dưới 3 đánh giá thì không công bố điểm trung bình */
-const MIN_REVIEWS_TO_SHOW_RATING = 3;
+/**
+ * BR-23 · Dưới 3 đánh giá thì không công bố điểm trung bình.
+ *
+ * Lấy từ module đánh giá — nơi ghi giá trị vào cột `rating_avg` — để hai bên
+ * không bao giờ dùng hai ngưỡng khác nhau. Khai lại ở đây thì sửa một chỗ mà
+ * quên chỗ kia là điểm hiện ra sai.
+ */
+const MIN_REVIEWS_TO_SHOW_RATING = MIN_REVIEWS_TO_PUBLISH_RATING;
 
 const REVIEWS_PAGE_SIZE = 10;
 

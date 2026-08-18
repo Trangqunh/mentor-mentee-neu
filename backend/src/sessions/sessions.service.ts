@@ -23,6 +23,8 @@ import {
   type SessionListQueryDto,
   type SessionTabCountsDto,
 } from './dto/session.dto';
+import { canEditReview } from '../reviews/review-rules';
+import { MY_REVIEW_SELECT } from '../reviews/reviews.service';
 import {
   CANCEL_NOTICE_HOURS,
   RESPOND_CUTOFF_HOURS,
@@ -76,7 +78,7 @@ const SESSION_INCLUDE = {
       },
     },
   },
-  review: { select: { id: true } },
+  review: { select: MY_REVIEW_SELECT },
 } satisfies Prisma.MentoringSessionInclude;
 
 type SessionRow = Prisma.MentoringSessionGetPayload<{
@@ -653,7 +655,10 @@ export class SessionsService {
       },
     });
 
-    if (!session || (session.mentorId !== userId && session.menteeId !== userId)) {
+    if (
+      !session ||
+      (session.mentorId !== userId && session.menteeId !== userId)
+    ) {
       throw new NotFoundException('Không tìm thấy buổi hẹn này.');
     }
 
@@ -915,6 +920,27 @@ export class SessionsService {
           : null,
 
       hasReview: row.review !== null,
+
+      // Đánh giá kèm luôn trong buổi hẹn để giao diện hiện và sửa được ngay,
+      // không phải gọi thêm một lượt API. Cả hai bên đều xem được nội dung —
+      // đánh giá là thông tin công khai, khác ghi chú riêng của Mentor (BR-63).
+      review: row.review
+        ? {
+            id: row.review.id,
+            rating: row.review.rating,
+            comment: row.review.comment,
+            editableUntil: row.review.editableUntil.toISOString(),
+            // Chỉ chủ đánh giá mới sửa được, và chỉ trong 24 giờ (BR-60)
+            canEdit: !asMentor && canEditReview(row.review.editableUntil, now),
+            isHidden: row.review.isHidden,
+            createdAt: row.review.createdAt.toISOString(),
+            updatedAt: row.review.updatedAt.toISOString(),
+          }
+        : null,
+
+      // BR-57 · Mentee đánh giá được buổi đã hoàn thành mà chưa có đánh giá
+      canReview: !asMentor && row.status === 'COMPLETED' && row.review === null,
+
       canCancel: canCancel(row.status, row.startAt, now),
       canRespond: asMentor && row.status === 'PENDING',
       canComplete: canComplete(row.status, row.endAt, asMentor, now),

@@ -112,7 +112,9 @@ export function canMarkNoShow(
 ): boolean {
   if (!isMentor || status !== 'CONFIRMED') return false;
   const end = endAt.getTime();
-  return end <= now.getTime() && now.getTime() < end + SETTLE_WINDOW_HOURS * HOUR;
+  return (
+    end <= now.getTime() && now.getTime() < end + SETTLE_WINDOW_HOURS * HOUR
+  );
 }
 
 /** Mốc hệ thống tự cho buổi là hoàn thành nếu không ai chốt (BR-53) */

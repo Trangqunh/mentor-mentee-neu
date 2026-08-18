@@ -10,6 +10,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { SessionMode, SessionStatus } from '../../generated/prisma/enums';
+import { MyReviewDto } from '../../reviews/dto/review.dto';
 
 /** BR-44, BR-49 · Lý do từ chối và lý do hủy đều phải nêu rõ */
 export const REASON_MIN = 10;
@@ -264,6 +265,20 @@ export class SessionItemDto {
     description: 'Mentee đã đánh giá buổi này chưa (BR-58)',
   })
   hasReview!: boolean;
+
+  @ApiProperty({
+    type: MyReviewDto,
+    nullable: true,
+    description:
+      'Đánh giá của buổi này, kèm luôn để giao diện hiện và sửa được ngay. ' +
+      'Cờ `canEdit` chỉ đúng với chính Mentee và chỉ trong 24 giờ (BR-60)',
+  })
+  review!: MyReviewDto | null;
+
+  @ApiProperty({
+    description: 'Mentee đánh giá được buổi này không (BR-57, BR-58)',
+  })
+  canReview!: boolean;
 
   @ApiProperty({
     description:

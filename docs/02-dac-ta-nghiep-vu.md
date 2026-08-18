@@ -404,7 +404,8 @@ hoặc nhiều ngoại lệ: **UC-01, UC-11, UC-14, UC-16, UC-17, UC-22, UC-24, 
 5. Mentee bấm Gửi.
 6. Trong một giao dịch, hệ thống ghi đánh giá và **tính lại** `rating_avg`, `rating_count`
    của mentor, chỉ tính các đánh giá không bị ẩn (BR-61, BR-62).
-7. Sinh thông báo cho mentor. Buổi hẹn rời khỏi tab Chờ đánh giá.
+7. Buổi hẹn rời khỏi tab Chờ đánh giá. **Không sinh thông báo riêng cho mentor** —
+   xem ghi chú cuối mục 8 và nhật ký thay đổi bản 1.8.
 8. Trong 24 giờ đầu, mentee thấy nút **Sửa đánh giá**; sau đó đánh giá bị khóa (BR-60).
 
 **Luồng ngoại lệ**
@@ -1068,6 +1069,7 @@ tiến trình bất kỳ lúc nào.
 
 | Ngày | Phiên bản | Thay đổi |
 |---|---|---|
+| 18/08/2026 | 1.8 | **UC-24 bước 7 bỏ việc sinh thông báo cho Mentor khi Mentee gửi đánh giá.** Bước 7 của UC-24 ghi "Sinh thông báo cho mentor", nhưng ghi chú ở cuối mục 8 lại nói rõ điều ngược lại: "việc mentee gửi đánh giá không thông báo cho mentor ngay mà gộp vào N-06". Hai chỗ tự mâu thuẫn. Chọn theo mục 8 vì đó là chỗ đặc tả thông báo, và vì `NotificationType` không có giá trị nào cho việc này — thêm thì phải viết một migration chỉ để đổi enum. Mentor vẫn biết buổi đã xong qua N-06, còn nội dung đánh giá thì đọc ở trang chi tiết buổi hẹn |
 | 16/08/2026 | 1.7 | **Mục 5.2 làm rõ ánh xạ 4 tab theo từng vai.** Bản 1.0 chỉ ghi tab "Chờ đánh giá" là "chỉ hiện với Mentee", nên khi lập trình M-11 thì tab đó rỗng vô nghĩa với Mentor. Nay tab thứ ba đổi ý nghĩa theo vai: Mentee thấy buổi chờ đánh giá, Mentor thấy buổi đã qua giờ mà chưa chốt kết quả — đúng là việc Mentor phải làm theo BR-52 và BR-54. Bảng viết lại thành hai cột để thấy rõ mỗi buổi hẹn luôn nằm ở đúng một tab với mỗi vai |
 | 16/08/2026 | 1.6 | **Cắt hẳn "Đề xuất giờ khác":** UC-19, UC-20, BR-46, thông báo N-04, công việc định kỳ J-03 đều đánh dấu ĐÃ CẮT; sơ đồ trạng thái ở mục 5.1 bỏ nhánh `RESCHEDULE_PROPOSED`; bảng chuyển trạng thái bỏ 3 dòng liên quan; mục 5.2 tab "Chờ xác nhận" chỉ còn PENDING; ma trận phân quyền sửa theo. **BR-11 viết lại:** nói rõ ảnh không bắt buộc, kiểm định dạng bằng chữ ký nhị phân của tệp thay vì tin `Content-Type`, và đổi nơi lưu từ Cloudinary sang đĩa của máy chạy backend. Lý do của cả hai thay đổi ghi ở mục 6 của `01-pham-vi-du-an.md` |
 | 16/08/2026 | 1.5 | **BR-39 bổ sung giới hạn trên 1000 ký tự** cho Mục tiêu và Nội dung cần hỗ trợ. Bản 1.0 chỉ nêu mức tối thiểu 20 ký tự mà không nêu mức tối đa, nên khi lập trình UC-16 không có con số để tra. Lấy đúng mức 1000 đã dùng cho Lời nhắn trong cùng quy tắc, không đặt ra con số mới |

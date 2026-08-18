@@ -112,7 +112,9 @@ export class SessionsController {
       'đặt lại (BR-56).',
   })
   @ApiOkResponse({ type: SessionItemDto })
-  @ApiBadRequestResponse({ description: 'Còn dưới 24 giờ, hoặc lý do quá ngắn' })
+  @ApiBadRequestResponse({
+    description: 'Còn dưới 24 giờ, hoặc lý do quá ngắn',
+  })
   @ApiNotFoundResponse({ description: 'Không tham gia buổi hẹn này' })
   @ApiConflictResponse({
     description: 'Buổi đã kết thúc, hoặc bên kia vừa hủy trước',
@@ -153,7 +155,9 @@ export class SessionsController {
       'Buổi vắng mặt KHÔNG được đánh giá và KHÔNG tính vào số buổi hoàn thành.',
   })
   @ApiOkResponse({ type: SessionItemDto })
-  @ApiBadRequestResponse({ description: 'Buổi chưa kết thúc, hoặc lý do quá ngắn' })
+  @ApiBadRequestResponse({
+    description: 'Buổi chưa kết thúc, hoặc lý do quá ngắn',
+  })
   @ApiForbiddenResponse({ description: 'Không phải Mentor của buổi này' })
   @ApiConflictResponse({
     description: 'Đã quá 48 giờ nên buổi đã tự thành hoàn thành',
