@@ -477,7 +477,42 @@ export interface SessionItem {
   /** BR-63 · Chỉ Mentor của buổi đó nhận được nội dung, Mentee luôn nhận null */
   mentorPrivateNote: string | null;
   completedAt: string | null;
+  /** Đánh giá của buổi này, kèm sẵn để hiện và sửa không cần gọi thêm API */
+  review: MyReview | null;
+  /** BR-57 · Mentee đánh giá được buổi này không */
+  canReview: boolean;
   createdAt: string;
+}
+
+/** Đánh giá của chính người đang đăng nhập (M-13) */
+export interface MyReview {
+  id: string;
+  rating: number;
+  comment: string | null;
+  /** BR-60 · Mốc hết quyền sửa, 24 giờ kể từ khi gửi */
+  editableUntil: string;
+  /** Chỉ đúng với chính Mentee và chỉ trong 24 giờ */
+  canEdit: boolean;
+  /** BR-61 · Bị Quản trị viên ẩn: không hiện công khai, không tính vào điểm */
+  isHidden: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MentorRating {
+  /** Null khi Mentor chưa đủ 3 đánh giá (BR-23) */
+  ratingAvg: number | null;
+  ratingCount: number;
+}
+
+export interface ReviewResult {
+  review: MyReview;
+  mentorRating: MentorRating;
+}
+
+export interface SaveReviewInput {
+  rating: number;
+  comment?: string | null;
 }
 
 export interface SessionTabCounts {
@@ -836,6 +871,22 @@ export const api = {
     request<SessionItem>(`/me/sessions/${id}/no-show`, {
       method: 'POST',
       body: { reason },
+    }),
+
+  // --- Đánh giá Mentor (M-13) ---------------------------------------------
+
+  /** UC-24 · Mentee gửi đánh giá cho buổi đã hoàn thành */
+  createReview: (sessionId: string, body: SaveReviewInput) =>
+    request<ReviewResult>(`/me/sessions/${sessionId}/review`, {
+      method: 'POST',
+      body,
+    }),
+
+  /** BR-60 · Sửa đánh giá trong 24 giờ kể từ khi gửi */
+  updateReview: (reviewId: string, body: SaveReviewInput) =>
+    request<ReviewResult>(`/me/reviews/${reviewId}`, {
+      method: 'PATCH',
+      body,
     }),
 
   // --- Hệ thống -----------------------------------------------------------

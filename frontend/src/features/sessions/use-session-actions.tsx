@@ -10,13 +10,14 @@ import {
   ConfirmDialog,
   RejectDialog,
 } from '@/app/me/sessions/respond-dialogs';
+import { ReviewDialog } from '@/app/me/sessions/review-dialog';
 import type { SessionCardActions } from '@/app/me/sessions/session-card';
 import { ApiError, api, type SessionItem } from '@/lib/api';
 
-type Kind = 'confirm' | 'reject' | 'cancel' | 'complete' | 'noShow';
+type Kind = 'confirm' | 'reject' | 'cancel' | 'complete' | 'noShow' | 'review';
 
 /**
- * Năm hành động trên một buổi hẹn, dùng ở cả trang danh sách và trang chi tiết.
+ * Sáu hành động trên một buổi hẹn, dùng ở cả trang danh sách và trang chi tiết.
  *
  * Gom vào một hook vì hai trang cần y hệt nhau: mở hộp thoại, trạng thái đang
  * gửi, thông báo lỗi, và cách xử lý khi buổi hẹn vừa đổi trạng thái. Viết riêng
@@ -86,6 +87,7 @@ export function useSessionActions(onDone: () => void | Promise<void>): {
       onCancel: open('cancel'),
       onComplete: open('complete'),
       onNoShow: open('noShow'),
+      onReview: open('review'),
     },
 
     flash,
@@ -160,6 +162,26 @@ export function useSessionActions(onDone: () => void | Promise<void>): {
             void run(
               () => api.markSessionNoShow(target!.id, reason),
               'Đã ghi nhận buổi này là vắng mặt.',
+            )
+          }
+        />
+
+        {/* Một hộp thoại cho cả gửi mới và sửa: có đánh giá cũ thì gọi sửa */}
+        <ReviewDialog
+          key={`review-${target?.id ?? 'none'}-${target?.review?.updatedAt ?? ''}`}
+          session={shown('review')}
+          busy={busy}
+          error={error}
+          onClose={close}
+          onSubmit={(input) =>
+            void run(
+              () =>
+                target!.review
+                  ? api.updateReview(target!.review.id, input)
+                  : api.createReview(target!.id, input),
+              target!.review
+                ? 'Đã cập nhật đánh giá của bạn.'
+                : `Cảm ơn bạn đã đánh giá ${name}.`,
             )
           }
         />

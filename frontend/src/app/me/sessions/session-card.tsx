@@ -12,6 +12,8 @@ import {
   Lock,
   MapPin,
   MessageSquare,
+  Pencil,
+  Star,
   Target,
   Trash2,
   UserX,
@@ -23,6 +25,7 @@ import { useState } from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Badge, Card } from '@/components/ui/card';
+import { StarDisplay } from '@/components/ui/star-rating';
 import { dayLabel, describeLength, slotTime } from '@/features/availability/time';
 import {
   SESSION_STATUS_LABELS,
@@ -50,6 +53,7 @@ export interface SessionCardActions {
   onCancel?: (session: SessionItem) => void;
   onComplete?: (session: SessionItem) => void;
   onNoShow?: (session: SessionItem) => void;
+  onReview?: (session: SessionItem) => void;
 }
 
 export function SessionCard({
@@ -59,6 +63,7 @@ export function SessionCard({
   onCancel,
   onComplete,
   onNoShow,
+  onReview,
 }: { session: SessionItem } & SessionCardActions) {
   const asMentor = session.viewerRole === 'MENTOR';
   const [open, setOpen] = useState(asMentor && session.canRespond);
@@ -313,8 +318,47 @@ export function SessionCard({
         </p>
       )}
 
+      {/* --- Đánh giá của Mentee (M-13) ---------------------------------- */}
+      {session.review && (
+        <div className="mt-3 rounded-lg bg-gray-50 px-3.5 py-3">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <StarDisplay rating={session.review.rating} />
+            <span className="text-sm font-medium text-gray-800">
+              {asMentor ? 'Mentee đã đánh giá' : 'Đánh giá của bạn'}
+            </span>
+
+            {/* BR-61 · Chủ đánh giá vẫn thấy đánh giá của mình kèm nhãn đã bị ẩn */}
+            {session.review.isHidden && (
+              <Badge tone="red">Đã bị ẩn bởi quản trị viên</Badge>
+            )}
+          </div>
+
+          {session.review.comment && (
+            <p className="mt-1.5 text-sm leading-relaxed whitespace-pre-line text-gray-700">
+              {session.review.comment}
+            </p>
+          )}
+
+          {/* BR-60 · Sửa được trong 24 giờ kể từ khi gửi */}
+          {session.review.canEdit && onReview && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Button variant="outline" size="sm" onClick={() => onReview(session)}>
+                <Pencil className="size-3.5" aria-hidden />
+                Sửa đánh giá
+              </Button>
+              <span className="text-xs text-gray-500">
+                còn {timeLeft(session.review.editableUntil).replace('còn ', '')} để sửa
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* --- Hành động ---------------------------------------------------- */}
-      {(session.canRespond || session.canComplete || session.canCancel) && (
+      {(session.canRespond ||
+        session.canComplete ||
+        session.canCancel ||
+        session.canReview) && (
         <div className="mt-4 flex flex-col gap-2.5 border-t border-gray-100 pt-4 sm:flex-row sm:flex-wrap">
           {/* BR-43 · Mentor phản hồi yêu cầu đang chờ */}
           {session.canRespond && onConfirm && (
@@ -349,6 +393,14 @@ export function SessionCard({
             >
               <UserX className="size-4" aria-hidden />
               Mentee vắng mặt
+            </Button>
+          )}
+
+          {/* BR-57 · Mentee đánh giá buổi đã hoàn thành */}
+          {session.canReview && onReview && (
+            <Button onClick={() => onReview(session)} className="sm:flex-1">
+              <Star className="size-4" aria-hidden />
+              Đánh giá Mentor
             </Button>
           )}
 
