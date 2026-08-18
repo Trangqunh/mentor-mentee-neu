@@ -380,13 +380,18 @@ async function cleanup() {
   // --- BR-28 · Đặt trước tối thiểu 12 giờ ---------------------------------
   console.log('\nBR-28 Chi dat duoc buoi cach hien tai tren 12 gio');
   const todayWeekday = weekdayOf(todayVn());
+
+  // Khung 00:00–19:00 chứ không phải cả ngày: khung Thứ 3 19:00–21:30 ở trên vẫn
+  // đang tồn tại, nên nếu hôm nay đúng là Thứ 3 thì khung cả ngày sẽ bị từ chối
+  // vì chồng lấn (BR-24). Dừng ở 19:00 thì phép kiểm tra chạy đúng mọi ngày
+  // trong tuần — trước đây nó chỉ hỏng vào Thứ 3.
   r = await call('POST', '/me/availability/rules', {
     weekday: todayWeekday,
     startMinute: 0,
-    endMinute: 1440,
+    endMinute: 1140,
   });
   check(
-    'them khung ca ngay cho hom nay',
+    'them khung 00:00-19:00 cho hom nay',
     created(r.status),
     `status=${r.status} msg=${r.body?.message}`,
   );
@@ -505,16 +510,48 @@ async function cleanup() {
   check('tra ve danh sach ngay', Array.isArray(r.body) && r.body.length > 0);
 
   const publicDays = r.body;
+
+  // Kiểm TÍNH CHẤT của lịch, không viết cứng thứ trong tuần hay số phút. Lịch
+  // của Mentor mẫu có thể được sửa qua giao diện, mà điều đáng kiểm là thuật
+  // toán chia slot chạy đúng, không phải mentor đang khai những thứ nào.
+  const detail = (await call('GET', `/mentors/${target.id}`)).body;
+  const duration = detail.sessionDurationMinutes;
+
   check(
-    'chi co Thu 3 va Thu 5 dung nhu lich mentor mau khai',
-    publicDays.every((d) => d.weekday === 2 || d.weekday === 4),
-    [...new Set(publicDays.map((d) => d.weekday))].join(','),
-  );
-  check(
-    'moi buoi dai 45 phut dung thoi luong mentor chon',
+    `moi buoi dai dung thoi luong Mentor dang chon (${duration} phut)`,
     publicDays
       .flatMap((d) => d.slots)
-      .every((s) => (new Date(s.endAt) - new Date(s.startAt)) / 60000 === 45),
+      .every((s) => (new Date(s.endAt) - new Date(s.startAt)) / 60000 === duration),
+    [
+      ...new Set(
+        publicDays
+          .flatMap((d) => d.slots)
+          .map((s) => (new Date(s.endAt) - new Date(s.startAt)) / 60000),
+      ),
+    ].join(','),
+  );
+
+  // BR-24 · Khung giờ lặp theo tuần: tập các thứ có lịch ở tuần này phải trùng
+  // tập các thứ có lịch ở tuần sau
+  const weekdaysInRange = (from, to) =>
+    [
+      ...new Set(
+        publicDays
+          .filter((d) => d.date >= from && d.date <= to)
+          .map((d) => d.weekday),
+      ),
+    ].sort();
+  const week1 = weekdaysInRange(todayVn(), addDays(todayVn(), 6));
+  const week2 = weekdaysInRange(addDays(todayVn(), 7), addDays(todayVn(), 13));
+
+  check(
+    'BR-24 lich lap lai giong nhau giua hai tuan',
+    week2.length > 0 && week2.every((w) => week1.includes(w)),
+    `tuan nay=[${week1.join(',')}] tuan sau=[${week2.join(',')}]`,
+  );
+  check(
+    'moi thu trong tuan chi xuat hien mot lan moi tuan',
+    week1.length === new Set(week1).size,
   );
   check(
     'mac dinh xem 14 ngay',

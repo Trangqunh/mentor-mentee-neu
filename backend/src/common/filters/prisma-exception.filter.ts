@@ -27,6 +27,43 @@ interface PgError {
   message?: string;
 }
 
+/**
+ * Mã lỗi SQLSTATE của PostgreSQL: 5 ký tự, ví dụ 23P01, 23505, 40P01, 08006.
+ *
+ * Hai chữ đầu là lớp lỗi — luôn là hai chữ số, trừ lớp `P0` dành cho PL/pgSQL.
+ * Điều kiện này QUAN TRỌNG: Prisma cũng dùng mã 5 ký tự cho lỗi của chính nó
+ * (`P2039`, `P2002`…), nên một biểu thức rộng như `[0-9A-Z]{5}` sẽ khớp luôn mã
+ * của Prisma và làm hàm tìm kiếm dừng ở lớp ngoài, không bao giờ xuống tới mã
+ * thật của database nằm bên trong.
+ */
+const PG_CODE = /^(?:\d{2}|P0)[0-9A-Z]{3}$/;
+
+/**
+ * Lấy tên ràng buộc từ nội dung thông báo của PostgreSQL.
+ *
+ * Cần đến nó vì khi lỗi đi qua Prisma, trường `constraint` riêng biệt thường bị
+ * mất, chỉ còn lại câu văn dạng:
+ *   conflicting key value violates exclusion constraint "no_overlap_hold"
+ */
+function constraintFromMessage(message: string | undefined): string | undefined {
+  return message ? /constraint "([^"]+)"/.exec(message)?.[1] : undefined;
+}
+
+/**
+ * Lấy mã PostgreSQL từ nội dung thông báo của Prisma.
+ *
+ * Đây là phương án cuối, dùng khi lỗi phát sinh bên trong `$transaction`: lúc đó
+ * Prisma không đính kèm đối tượng lỗi gốc của driver, chỉ gói mọi thứ vào câu văn
+ *   Database error. Code: `23P01`. Message: `conflicting key value violates …`
+ *
+ * Đọc chuỗi văn bản là cách kém tin cậy nhất nên chỉ dùng sau khi đã soi hết các
+ * thuộc tính có cấu trúc. Nhưng bỏ nó thì mọi vi phạm ràng buộc xảy ra trong giao
+ * dịch — tức gần như toàn bộ trường hợp thật — đều rơi xuống lỗi 500.
+ */
+function pgCodeFromMessage(message: string | undefined): string | undefined {
+  return message ? /Code: `?([0-9A-Z]{5})`?/.exec(message)?.[1] : undefined;
+}
+
 /** Thông báo tương ứng với từng ràng buộc, theo tên ràng buộc trong migration */
 const CONSTRAINT_MESSAGES: Record<string, string> = {
   // EXCLUDE
@@ -97,23 +134,77 @@ export class PrismaExceptionFilter implements ExceptionFilter {
   }
 
   /**
-   * Prisma bọc lỗi của driver nhiều lớp, mã lỗi PostgreSQL có thể nằm ở chính
-   * exception hoặc ở thuộc tính `cause` bên trong.
+   * Tìm mã lỗi PostgreSQL bên trong ngoại lệ.
+   *
+   * Mã này bị bọc khá sâu. Với Prisma 7 dùng driver adapter, một vi phạm ràng
+   * buộc EXCLUDE tới dưới dạng:
+   *
+   *   PrismaClientKnownRequestError
+   *     code: 'P2039'                          ← mã riêng của Prisma
+   *     meta.driverAdapterError.cause.code      ← '23P01', mã thật của PostgreSQL
+   *
+   * Nên không thể chỉ đọc `error.code`, cũng không thể chỉ đi theo chuỗi `cause`.
+   * Hàm này duyệt qua các khóa lồng đã biết cho tới khi thấy một mã 5 ký tự.
+   *
+   * Vì sao phải làm cho đúng: ràng buộc `no_overlap_hold` và `no_overlap_mentor`
+   * là LỚP BẢO VỆ CUỐI của BR-36 và BR-37. Đọc sai chỗ thì hai mentee bấm cùng
+   * lúc sẽ nhận lỗi 500 kèm "Có lỗi xảy ra ở hệ thống", trong khi database đã
+   * chặn trùng giờ hoàn toàn đúng — người dùng tưởng hệ thống hỏng, còn log thì
+   * đầy vết ngoại lệ không đáng có.
    */
   private extractPgError(exception: unknown): PgError | null {
-    let current: unknown = exception;
+    // Các khóa mà lỗi gốc có thể nằm bên trong, theo thứ tự thường gặp
+    const NESTED_KEYS = ['cause', 'meta', 'driverAdapterError'] as const;
 
-    for (let depth = 0; depth < 5 && current; depth += 1) {
-      const candidate = current as PgError & { cause?: unknown };
-      if (
-        typeof candidate.code === 'string' &&
-        /^\d{5}$/.test(candidate.code)
-      ) {
-        return candidate;
+    const visit = (node: unknown, depth: number): PgError | null => {
+      if (!node || typeof node !== 'object' || depth > 6) return null;
+
+      const candidate = node as PgError & Record<string, unknown>;
+
+      if (typeof candidate.code === 'string' && PG_CODE.test(candidate.code)) {
+        return {
+          code: candidate.code,
+          constraint:
+            candidate.constraint ?? constraintFromMessage(candidate.message),
+          detail: candidate.detail,
+          message: candidate.message,
+        };
       }
-      current = candidate.cause;
-    }
 
-    return null;
+      // Prisma báo vi phạm khóa duy nhất bằng mã riêng P2002 kèm `meta.target`,
+      // không kèm mã PostgreSQL. Đổi về 23505 để dùng chung nhánh xử lý.
+      if (candidate.code === 'P2002') {
+        const target = (candidate.meta as { target?: unknown } | undefined)
+          ?.target;
+        return {
+          code: '23505',
+          constraint: Array.isArray(target)
+            ? target.join('_')
+            : typeof target === 'string'
+              ? target
+              : undefined,
+          message: candidate.message,
+        };
+      }
+
+      for (const key of NESTED_KEYS) {
+        const found = visit(candidate[key], depth + 1);
+        if (found) return found;
+      }
+
+      return null;
+    };
+
+    const structured = visit(exception, 0);
+    if (structured) return structured;
+
+    // Không thấy trong thuộc tính nào thì thử đọc từ nội dung thông báo
+    const message =
+      exception instanceof Error ? exception.message : String(exception);
+    const code = pgCodeFromMessage(message);
+
+    return code
+      ? { code, constraint: constraintFromMessage(message), message }
+      : null;
   }
 }

@@ -248,10 +248,14 @@ async function cleanup() {
   check('BR-43 Mentor duoc phan hoi', mine?.canRespond === true);
   check('thay muc tieu Mentee viet', mine?.goal === NEEDS.goal);
   check('thay noi dung can ho tro', mine?.supportContent === NEEDS.supportContent);
+  // BR-63 · Trường ghi chú riêng vẫn có trong kiểu trả về, nhưng chỉ Mentor của
+  // buổi đó nhận được nội dung. Ca đầy đủ (Mentor đọc được, Mentee nhận null)
+  // nằm ở scripts/smoke-lifecycle.js, nơi có buổi đã hoàn thành kèm ghi chú.
+  r = await call('GET', `/me/sessions/${s1.id}`, undefined, A.token);
   check(
-    'BR-63 KHONG lo ghi chu rieng cua Mentor ra ngoai',
-    !Object.keys(mine ?? {}).includes('mentorPrivateNote'),
-    Object.keys(mine ?? {}).join(','),
+    'BR-63 Mentee luon nhan null o truong ghi chu rieng',
+    r.body?.mentorPrivateNote === null,
+    `mentorPrivateNote=${r.body?.mentorPrivateNote}`,
   );
 
   // =========================================================================
