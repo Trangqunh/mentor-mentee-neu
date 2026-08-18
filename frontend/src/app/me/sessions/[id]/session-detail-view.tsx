@@ -1,31 +1,26 @@
 'use client';
 
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ArrowLeft, Loader2, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button, ButtonLink } from '@/components/ui/button';
-import {
-  ApiError,
-  api,
-  type ConfirmSessionInput,
-  type SessionItem,
-} from '@/lib/api';
-import { ConfirmDialog, RejectDialog } from '../respond-dialogs';
+import { useSessionActions } from '@/features/sessions/use-session-actions';
+import { ApiError, api, type SessionItem } from '@/lib/api';
 import { SessionCard } from '../session-card';
 
 /**
  * Chi tiết một buổi hẹn.
  *
- * Đây là đích của các thông báo N-02 và N-05: người dùng bấm vào thông báo thì
- * đến thẳng buổi hẹn được nói tới, thay vì phải tự tìm trong danh sách.
+ * Đây là đích của các thông báo N-02, N-05 và N-06: người dùng bấm vào thông báo
+ * thì đến thẳng buổi hẹn được nói tới, thay vì phải tự tìm trong danh sách.
  *
- * Dùng lại đúng thẻ của trang danh sách. Một buổi hẹn hiển thị giống nhau ở hai
- * chỗ là điều mong muốn, mà viết lại lần nữa thì hai bản sẽ lệch nhau dần.
+ * Dùng lại đúng thẻ và đúng bộ hành động của trang danh sách. Một buổi hẹn hiển
+ * thị giống nhau ở hai chỗ là điều mong muốn, mà viết lại lần nữa thì hai bản sẽ
+ * lệch nhau dần.
  */
 export function SessionDetailView({ sessionId }: { sessionId: string }) {
   const [reloadToken, setReloadToken] = useState(0);
-  const [flash, setFlash] = useState<string | null>(null);
 
   // Cùng cách như trang danh sách: suy ra trạng thái đang tải bằng cách so khóa,
   // không đặt state trong effect
@@ -35,11 +30,6 @@ export function SessionDetailView({ sessionId }: { sessionId: string }) {
   const [failed, setFailed] = useState<{ key: string; error: ApiError } | null>(
     null,
   );
-
-  const [confirming, setConfirming] = useState<SessionItem | null>(null);
-  const [rejecting, setRejecting] = useState<SessionItem | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [dialogError, setDialogError] = useState<string | null>(null);
 
   const key = `${sessionId}|${reloadToken}`;
   const session = loaded?.data ?? null;
@@ -72,27 +62,7 @@ export function SessionDetailView({ sessionId }: { sessionId: string }) {
     }
   }, [sessionId, key]);
 
-  const respond = async (action: () => Promise<unknown>, message: string) => {
-    setBusy(true);
-    setDialogError(null);
-    try {
-      await action();
-      setConfirming(null);
-      setRejecting(null);
-      setFlash(message);
-      await reloadQuietly();
-    } catch (err) {
-      const e = err as ApiError;
-      setDialogError(e.message);
-      if (e.status === 409) {
-        setConfirming(null);
-        setRejecting(null);
-        await reloadQuietly();
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { actions, dialogs, flash } = useSessionActions(reloadQuietly);
 
   if (loading) {
     return (
@@ -137,11 +107,7 @@ export function SessionDetailView({ sessionId }: { sessionId: string }) {
         </Alert>
       )}
 
-      <SessionCard
-        session={session}
-        onConfirm={setConfirming}
-        onReject={setRejecting}
-      />
+      <SessionCard session={session} {...actions} />
 
       <Button
         variant="ghost"
@@ -149,42 +115,11 @@ export function SessionDetailView({ sessionId }: { sessionId: string }) {
         className="mt-4"
         onClick={() => setReloadToken((t) => t + 1)}
       >
+        <RefreshCw className="size-4" aria-hidden />
         Tải lại
       </Button>
 
-      <ConfirmDialog
-        key={`confirm-${confirming?.id ?? 'none'}`}
-        session={confirming}
-        busy={busy}
-        error={dialogError}
-        onClose={() => {
-          setConfirming(null);
-          setDialogError(null);
-        }}
-        onSubmit={(input: ConfirmSessionInput) =>
-          void respond(
-            () => api.confirmSession(session.id, input),
-            'Đã xác nhận buổi hẹn.',
-          )
-        }
-      />
-
-      <RejectDialog
-        key={`reject-${rejecting?.id ?? 'none'}`}
-        session={rejecting}
-        busy={busy}
-        error={dialogError}
-        onClose={() => {
-          setRejecting(null);
-          setDialogError(null);
-        }}
-        onSubmit={(reason: string) =>
-          void respond(
-            () => api.rejectSession(session.id, reason),
-            'Đã gửi phản hồi cho Mentee.',
-          )
-        }
-      />
+      {dialogs}
     </div>
   );
 }

@@ -4,13 +4,17 @@ import {
   AlertTriangle,
   CalendarDays,
   Check,
+  CheckCheck,
   ChevronDown,
   Clock,
   ExternalLink,
   GraduationCap,
+  Lock,
   MapPin,
   MessageSquare,
   Target,
+  Trash2,
+  UserX,
   Video,
   X,
 } from 'lucide-react';
@@ -40,15 +44,22 @@ import type { SessionItem } from '@/lib/api';
  * Phần mục tiêu và nhu cầu đặt trong khối gập lại được: với Mentor ở tab cần
  * phản hồi thì mở sẵn, còn ở các tab khác thì gập cho danh sách dễ đọc.
  */
+export interface SessionCardActions {
+  onConfirm?: (session: SessionItem) => void;
+  onReject?: (session: SessionItem) => void;
+  onCancel?: (session: SessionItem) => void;
+  onComplete?: (session: SessionItem) => void;
+  onNoShow?: (session: SessionItem) => void;
+}
+
 export function SessionCard({
   session,
   onConfirm,
   onReject,
-}: {
-  session: SessionItem;
-  onConfirm?: (session: SessionItem) => void;
-  onReject?: (session: SessionItem) => void;
-}) {
+  onCancel,
+  onComplete,
+  onNoShow,
+}: { session: SessionItem } & SessionCardActions) {
   const asMentor = session.viewerRole === 'MENTOR';
   const [open, setOpen] = useState(asMentor && session.canRespond);
 
@@ -271,21 +282,87 @@ export function SessionCard({
         </p>
       )}
 
-      {/* --- Hành động của Mentor (BR-43) ------------------------------- */}
-      {session.canRespond && onConfirm && onReject && (
-        <div className="mt-4 flex flex-col gap-2.5 border-t border-gray-100 pt-4 sm:flex-row">
-          <Button onClick={() => onConfirm(session)} className="sm:flex-1">
-            <Check className="size-4" aria-hidden />
-            Xác nhận buổi hẹn
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => onReject(session)}
-            className="sm:flex-1"
-          >
-            <X className="size-4" aria-hidden />
-            Không nhận
-          </Button>
+      {session.noShowReason && (
+        <p className="mt-3 flex gap-2 rounded-lg bg-gray-50 px-3.5 py-2.5 text-sm text-gray-700">
+          <UserX className="mt-0.5 size-4 shrink-0 text-gray-400" aria-hidden />
+          <span>
+            <span className="font-medium">Ghi nhận vắng mặt: </span>
+            {session.noShowReason}
+          </span>
+        </p>
+      )}
+
+      {/* Ghi chú riêng chỉ hiện với Mentor của buổi đó (BR-63) */}
+      {session.mentorPrivateNote && (
+        <p className="mt-3 flex gap-2 rounded-lg bg-accent-50 px-3.5 py-2.5 text-sm text-accent-600">
+          <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            <span className="font-medium">Ghi chú riêng của bạn: </span>
+            {session.mentorPrivateNote}
+            <span className="mt-0.5 block text-xs">Mentee không thấy nội dung này.</span>
+          </span>
+        </p>
+      )}
+
+      {/* --- Mentor chốt kết quả buổi đã diễn ra (BR-52, BR-53, BR-54) -- */}
+      {session.canComplete && session.autoCompleteAt && (
+        <p className="mt-3 flex items-center gap-2 rounded-lg bg-neu-50 px-3.5 py-2 text-sm text-neu-800">
+          <Clock className="size-4 shrink-0" aria-hidden />
+          Chưa chốt thì hệ thống tự ghi nhận hoàn thành{' '}
+          <strong>{timeLeft(session.autoCompleteAt)}</strong>
+        </p>
+      )}
+
+      {/* --- Hành động ---------------------------------------------------- */}
+      {(session.canRespond || session.canComplete || session.canCancel) && (
+        <div className="mt-4 flex flex-col gap-2.5 border-t border-gray-100 pt-4 sm:flex-row sm:flex-wrap">
+          {/* BR-43 · Mentor phản hồi yêu cầu đang chờ */}
+          {session.canRespond && onConfirm && (
+            <Button onClick={() => onConfirm(session)} className="sm:flex-1">
+              <Check className="size-4" aria-hidden />
+              Xác nhận buổi hẹn
+            </Button>
+          )}
+          {session.canRespond && onReject && (
+            <Button
+              variant="outline"
+              onClick={() => onReject(session)}
+              className="sm:flex-1"
+            >
+              <X className="size-4" aria-hidden />
+              Không nhận
+            </Button>
+          )}
+
+          {/* BR-52 · Mentor chốt kết quả buổi đã diễn ra */}
+          {session.canComplete && onComplete && (
+            <Button onClick={() => onComplete(session)} className="sm:flex-1">
+              <CheckCheck className="size-4" aria-hidden />
+              Đã hoàn thành
+            </Button>
+          )}
+          {session.canMarkNoShow && onNoShow && (
+            <Button
+              variant="outline"
+              onClick={() => onNoShow(session)}
+              className="sm:flex-1"
+            >
+              <UserX className="size-4" aria-hidden />
+              Mentee vắng mặt
+            </Button>
+          )}
+
+          {/* BR-48 · Hủy buổi, cả hai bên đều được */}
+          {session.canCancel && onCancel && (
+            <Button
+              variant="ghost"
+              onClick={() => onCancel(session)}
+              className="text-red-600 hover:bg-red-50 sm:flex-1"
+            >
+              <Trash2 className="size-4" aria-hidden />
+              Hủy buổi hẹn
+            </Button>
+          )}
         </div>
       )}
     </Card>

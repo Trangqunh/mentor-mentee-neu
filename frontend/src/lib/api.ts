@@ -467,6 +467,16 @@ export interface SessionItem {
   canCancel: boolean;
   /** BR-43 · Người đang xem có được xác nhận/từ chối không */
   canRespond: boolean;
+  /** BR-52 · Mentor được đánh dấu buổi đã hoàn thành không */
+  canComplete: boolean;
+  /** BR-54 · Mentor được đánh dấu vắng mặt không, chỉ trong 48 giờ */
+  canMarkNoShow: boolean;
+  /** BR-53 · Mốc hệ thống tự cho là hoàn thành nếu Mentor không chốt */
+  autoCompleteAt: string | null;
+  noShowReason: string | null;
+  /** BR-63 · Chỉ Mentor của buổi đó nhận được nội dung, Mentee luôn nhận null */
+  mentorPrivateNote: string | null;
+  completedAt: string | null;
   createdAt: string;
 }
 
@@ -803,6 +813,27 @@ export const api = {
   /** UC-18 · Mentor từ chối, bắt buộc nêu lý do (BR-44) */
   rejectSession: (id: string, reason: string) =>
     request<SessionItem>(`/me/sessions/${id}/reject`, {
+      method: 'POST',
+      body: { reason },
+    }),
+
+  /** UC-22 · Hủy buổi hẹn. Bên nào cũng gọi được (BR-48, BR-49) */
+  cancelSession: (id: string, reason: string) =>
+    request<SessionItem>(`/me/sessions/${id}/cancel`, {
+      method: 'POST',
+      body: { reason },
+    }),
+
+  /** UC-23 · Mentor đánh dấu buổi đã hoàn thành (BR-52) */
+  completeSession: (id: string, privateNote?: string | null) =>
+    request<SessionItem>(`/me/sessions/${id}/complete`, {
+      method: 'POST',
+      body: { privateNote: privateNote ?? null },
+    }),
+
+  /** UC-23 · Mentor đánh dấu vắng mặt (BR-54) */
+  markSessionNoShow: (id: string, reason: string) =>
+    request<SessionItem>(`/me/sessions/${id}/no-show`, {
       method: 'POST',
       body: { reason },
     }),

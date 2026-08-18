@@ -723,12 +723,21 @@ COMPLETED, NO_SHOW.
 
 **Ánh xạ sang 4 tab của trang "Lịch hẹn của tôi"**
 
-| Tab | Trạng thái được hiển thị |
-|---|---|
-| Chờ xác nhận | PENDING |
-| Sắp tới | CONFIRMED và giờ bắt đầu còn ở tương lai |
-| Chờ đánh giá | COMPLETED, chưa có đánh giá, trong 14 ngày *(chỉ hiện với Mentee)* |
-| Đã qua | COMPLETED (đã đánh giá hoặc quá 14 ngày), CANCELLED, REJECTED, EXPIRED, NO_SHOW, và CONFIRMED đã trôi qua giờ |
+Tab thứ ba có **ý nghĩa khác nhau theo vai**, vì việc cần làm của hai bên với một
+buổi đã diễn ra là khác nhau: Mentee cần viết đánh giá, còn Mentor cần chốt kết
+quả. Tên tab hiển thị cũng đổi theo vai.
+
+| Tab | Mentee thấy | Mentor thấy |
+|---|---|---|
+| Chờ xác nhận / Cần phản hồi | PENDING | PENDING |
+| Sắp tới | CONFIRMED, giờ kết thúc còn ở tương lai | CONFIRMED, giờ kết thúc còn ở tương lai |
+| Chờ đánh giá / Chờ chốt kết quả | COMPLETED, chưa có đánh giá, trong **14 ngày** kể từ lúc hoàn thành | CONFIRMED và **đã qua giờ kết thúc** — chờ Mentor bấm hoàn thành hoặc vắng mặt (BR-52, BR-54) |
+| Đã qua | COMPLETED (đã đánh giá hoặc quá 14 ngày), CANCELLED, REJECTED, EXPIRED, NO_SHOW, và CONFIRMED đã trôi qua giờ | COMPLETED, CANCELLED, REJECTED, EXPIRED, NO_SHOW |
+
+Cách chia này bảo đảm **mỗi buổi hẹn luôn nằm ở đúng một tab** với mỗi vai, không
+buổi nào biến mất khỏi cả bốn tab. Với Mentee, buổi CONFIRMED đã qua giờ xếp vào
+"Đã qua" vì Mentee không có việc gì phải làm với nó — chờ Mentor chốt là việc của
+Mentor.
 
 ### 5.2 Đơn đăng ký làm Mentor (`mentor_applications`)
 
@@ -1059,6 +1068,7 @@ tiến trình bất kỳ lúc nào.
 
 | Ngày | Phiên bản | Thay đổi |
 |---|---|---|
+| 16/08/2026 | 1.7 | **Mục 5.2 làm rõ ánh xạ 4 tab theo từng vai.** Bản 1.0 chỉ ghi tab "Chờ đánh giá" là "chỉ hiện với Mentee", nên khi lập trình M-11 thì tab đó rỗng vô nghĩa với Mentor. Nay tab thứ ba đổi ý nghĩa theo vai: Mentee thấy buổi chờ đánh giá, Mentor thấy buổi đã qua giờ mà chưa chốt kết quả — đúng là việc Mentor phải làm theo BR-52 và BR-54. Bảng viết lại thành hai cột để thấy rõ mỗi buổi hẹn luôn nằm ở đúng một tab với mỗi vai |
 | 16/08/2026 | 1.6 | **Cắt hẳn "Đề xuất giờ khác":** UC-19, UC-20, BR-46, thông báo N-04, công việc định kỳ J-03 đều đánh dấu ĐÃ CẮT; sơ đồ trạng thái ở mục 5.1 bỏ nhánh `RESCHEDULE_PROPOSED`; bảng chuyển trạng thái bỏ 3 dòng liên quan; mục 5.2 tab "Chờ xác nhận" chỉ còn PENDING; ma trận phân quyền sửa theo. **BR-11 viết lại:** nói rõ ảnh không bắt buộc, kiểm định dạng bằng chữ ký nhị phân của tệp thay vì tin `Content-Type`, và đổi nơi lưu từ Cloudinary sang đĩa của máy chạy backend. Lý do của cả hai thay đổi ghi ở mục 6 của `01-pham-vi-du-an.md` |
 | 16/08/2026 | 1.5 | **BR-39 bổ sung giới hạn trên 1000 ký tự** cho Mục tiêu và Nội dung cần hỗ trợ. Bản 1.0 chỉ nêu mức tối thiểu 20 ký tự mà không nêu mức tối đa, nên khi lập trình UC-16 không có con số để tra. Lấy đúng mức 1000 đã dùng cho Lời nhắn trong cùng quy tắc, không đặt ra con số mới |
 | 11/08/2026 | 1.0 | Bản đầu: 32 use case, 8 use case đặc tả chi tiết, 80 quy tắc nghiệp vụ, 4 máy trạng thái, thuật toán tính khung giờ trống, ma trận phân quyền, ma trận thông báo, 5 công việc tự động |

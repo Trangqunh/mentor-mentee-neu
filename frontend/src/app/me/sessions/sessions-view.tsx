@@ -12,16 +12,14 @@ import {
   tabLabel,
 } from '@/features/sessions/labels';
 import { cn } from '@/lib/utils';
+import { useSessionActions } from '@/features/sessions/use-session-actions';
 import {
   ApiError,
   api,
-  type ConfirmSessionInput,
-  type SessionItem,
   type SessionList,
   type SessionTab,
   type SessionViewRole,
 } from '@/lib/api';
-import { ConfirmDialog, RejectDialog } from './respond-dialogs';
 import { SessionCard } from './session-card';
 
 /**
@@ -43,7 +41,6 @@ export function SessionsView() {
   const [tab, setTab] = useState<SessionTab>('PENDING');
   const [page, setPage] = useState(1);
   const [reloadToken, setReloadToken] = useState(0);
-  const [flash, setFlash] = useState<string | null>(null);
 
   // Lưu kèm khóa của lượt yêu cầu đã lấy được dữ liệu. Nhờ vậy biết đang tải
   // hay không bằng cách so sánh trong lúc render, thay vì đặt state trong
@@ -54,12 +51,6 @@ export function SessionsView() {
   const [failed, setFailed] = useState<{ key: string; message: string } | null>(
     null,
   );
-
-  // Hộp thoại đang mở, kèm buổi hẹn liên quan
-  const [confirming, setConfirming] = useState<SessionItem | null>(null);
-  const [rejecting, setRejecting] = useState<SessionItem | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [dialogError, setDialogError] = useState<string | null>(null);
 
   const key = `${role}|${tab}|${page}|${reloadToken}`;
   const data = loaded?.data ?? null;
@@ -100,67 +91,21 @@ export function SessionsView() {
     }
   }, [role, tab, page, key]);
 
+  // Năm hành động trên buổi hẹn, kèm hộp thoại của chúng
+  const { actions, dialogs, flash, clearFlash } =
+    useSessionActions(reloadQuietly);
+
   const switchRole = (next: SessionViewRole) => {
     setRole(next);
     setTab('PENDING');
     setPage(1);
-    setFlash(null);
+    clearFlash();
   };
 
   const switchTab = (next: SessionTab) => {
     setTab(next);
     setPage(1);
-    setFlash(null);
-  };
-
-  // --- Hai hành động của Mentor -------------------------------------------
-
-  const confirmSession = async (input: ConfirmSessionInput) => {
-    if (!confirming) return;
-    setBusy(true);
-    setDialogError(null);
-    try {
-      await api.confirmSession(confirming.id, input);
-      setConfirming(null);
-      setFlash(
-        `Đã xác nhận buổi với ${confirming.party.fullName}. Buổi hẹn đã chuyển sang tab Sắp tới.`,
-      );
-      await reloadQuietly();
-    } catch (err) {
-      const e = err as ApiError;
-      setDialogError(e.message);
-
-      // 409 nghĩa là yêu cầu vừa đổi trạng thái: mentee hủy, hoặc vừa hết hạn.
-      // Làm mới danh sách để Mentor thấy tình trạng thật thay vì bấm lại vô ích
-      // (ngoại lệ E1, E2 của UC-17).
-      if (e.status === 409) {
-        setConfirming(null);
-        await reloadQuietly();
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const rejectSession = async (reason: string) => {
-    if (!rejecting) return;
-    setBusy(true);
-    setDialogError(null);
-    try {
-      await api.rejectSession(rejecting.id, reason);
-      setRejecting(null);
-      setFlash(`Đã gửi phản hồi cho ${rejecting.party.fullName}.`);
-      await reloadQuietly();
-    } catch (err) {
-      const e = err as ApiError;
-      setDialogError(e.message);
-      if (e.status === 409) {
-        setRejecting(null);
-        await reloadQuietly();
-      }
-    } finally {
-      setBusy(false);
-    }
+    clearFlash();
   };
 
   // --- Vẽ ------------------------------------------------------------------
@@ -292,12 +237,7 @@ export function SessionsView() {
         ) : (
           <>
             {data.items.map((session) => (
-              <SessionCard
-                key={session.id}
-                session={session}
-                onConfirm={setConfirming}
-                onReject={setRejecting}
-              />
+              <SessionCard key={session.id} session={session} {...actions} />
             ))}
 
             {data.totalPages > 1 && (
@@ -330,31 +270,7 @@ export function SessionsView() {
         )}
       </div>
 
-      <ConfirmDialog
-        // `key` theo mã buổi hẹn: mở hộp thoại cho buổi khác thì các ô nhập được
-        // dựng lại từ đầu, không còn giữ nội dung của buổi trước
-        key={`confirm-${confirming?.id ?? 'none'}`}
-        session={confirming}
-        busy={busy}
-        error={dialogError}
-        onClose={() => {
-          setConfirming(null);
-          setDialogError(null);
-        }}
-        onSubmit={(input) => void confirmSession(input)}
-      />
-
-      <RejectDialog
-        key={`reject-${rejecting?.id ?? 'none'}`}
-        session={rejecting}
-        busy={busy}
-        error={dialogError}
-        onClose={() => {
-          setRejecting(null);
-          setDialogError(null);
-        }}
-        onSubmit={(reason) => void rejectSession(reason)}
-      />
+      {dialogs}
     </div>
   );
 }
