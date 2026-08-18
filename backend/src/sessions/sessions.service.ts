@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client';
@@ -12,7 +13,10 @@ import {
   SESSIONS_PAGE_SIZE,
   SessionTab,
   SessionViewRole,
+  type CancelSessionDto,
+  type CompleteSessionDto,
   type ConfirmSessionDto,
+  type NoShowSessionDto,
   type RejectSessionDto,
   type SessionItemDto,
   type SessionListDto,
@@ -20,14 +24,21 @@ import {
   type SessionTabCountsDto,
 } from './dto/session.dto';
 import {
+  CANCEL_NOTICE_HOURS,
   RESPOND_CUTOFF_HOURS,
   RESPOND_WITHIN_HOURS,
+  REVIEW_WINDOW_DAYS,
+  SETTLE_WINDOW_HOURS,
+  autoCompleteAt,
   canCancel,
+  canComplete,
+  canMarkNoShow,
   formatVnDateTime,
   respondDeadline,
 } from './session-rules';
 
 const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 
 /** Trạng thái kết thúc, không chuyển tiếp được nữa */
 const TERMINAL: SessionStatus[] = [
@@ -41,8 +52,10 @@ const TERMINAL: SessionStatus[] = [
  * Dữ liệu cần lấy kèm cho mỗi buổi hẹn. Khai một lần rồi dùng lại ở cả danh
  * sách và chi tiết, để hai chỗ không bao giờ trả về hình dạng khác nhau.
  *
- * Cố ý KHÔNG lấy `mentorPrivateNote`: đó là ghi chú riêng của mentor, mentee
- * không được thấy (BR-63). Không select thì không có đường nào lọt ra ngoài.
+ * Lưu ý về `mentorPrivateNote` (BR-63): `include` lấy toàn bộ cột vô hướng nên
+ * ghi chú riêng CÓ nằm trong dữ liệu đọc lên. Việc chặn nằm ở {@link toDto} —
+ * chỉ gán vào kết quả khi người xem chính là mentor của buổi đó. Mentee luôn
+ * nhận `null`.
  */
 const SESSION_INCLUDE = {
   mentor: {
@@ -85,6 +98,8 @@ type SessionRow = Prisma.MentoringSessionGetPayload<{
  */
 @Injectable()
 export class SessionsService {
+  private readonly logger = new Logger(SessionsService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   /**
@@ -326,8 +341,379 @@ export class SessionsService {
   }
 
   // =========================================================================
+  // UC-22 · Hủy buổi hẹn (bên nào cũng được)
+  // =========================================================================
+
+  /**
+   * BR-48, BR-49, BR-50 · Hủy buổi hẹn.
+   *
+   * Về BR-50 "khung giờ được trả về trống ngay": không phải làm gì thêm. Thuật
+   * toán chia slot chỉ coi buổi ở trạng thái PENDING hoặc CONFIRMED là đã chiếm
+   * giờ, nên đổi trạng thái sang CANCELLED là khung giờ tự trống. Ràng buộc
+   * EXCLUDE trong database cũng có cùng điều kiện nên người khác đặt được ngay.
+   *
+   * Về BR-51 "đếm số lần hủy trong 30 ngày, đạt 3 lần thì cảnh báo": ở đây
+   * không cần ghi thêm gì. `cancelled_by_user_id` và `cancelled_at` đã lưu đủ
+   * để đếm bất cứ lúc nào, nên cảnh báo là một câu truy vấn ở màn hình quản trị
+   * A-02 (M-15), không phải một bộ đếm phải duy trì song song. Bộ đếm riêng chỉ
+   * thêm chỗ để sai lệch.
+   */
+  async cancel(
+    userId: string,
+    id: string,
+    dto: CancelSessionDto,
+  ): Promise<SessionItemDto> {
+    await this.expireOverdue();
+
+    const session = await this.requireParticipant(userId, id);
+    const isMentor = session.mentorId === userId;
+    const now = new Date();
+
+    if (!canCancel(session.status, session.startAt, now)) {
+      throw this.explainCannotCancel(session.status, session.startAt, now);
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      // Điều kiện trạng thái nằm trong câu ghi: hai bên cùng bấm hủy gần như
+      // đồng thời thì chỉ một lượt khớp, lượt sau nhận 409 (ngoại lệ E3 của
+      // UC-22) thay vì ghi đè lên vết hủy của người kia
+      const { count } = await tx.mentoringSession.updateMany({
+        where: { id, status: { in: ['PENDING', 'CONFIRMED'] } },
+        data: {
+          status: 'CANCELLED',
+          cancelledAt: now,
+          cancelledByUserId: userId,
+          cancelledByRole: isMentor ? 'MENTOR' : 'MENTEE',
+          cancelReason: dto.reason,
+        },
+      });
+
+      if (count === 0) {
+        throw new ConflictException(
+          'Buổi hẹn này vừa được hủy hoặc vừa đổi trạng thái. Bạn tải lại giúp mình nhé.',
+        );
+      }
+
+      // N-05 · Bên còn lại được biết ai hủy và vì sao
+      const actorName = isMentor
+        ? session.mentor.fullName
+        : session.mentee.fullName;
+
+      await tx.notification.create({
+        data: {
+          userId: isMentor ? session.menteeId : session.mentorId,
+          type: 'SESSION_CANCELLED',
+          title: 'Buổi mentoring đã bị hủy',
+          body:
+            `${actorName} đã hủy buổi lúc ${formatVnDateTime(session.startAt)}. ` +
+            `Lý do: ${dto.reason}`,
+          linkUrl: `/me/sessions/${id}`,
+          payload: { sessionId: id },
+        },
+      });
+
+      return tx.mentoringSession.findUniqueOrThrow({
+        where: { id },
+        include: SESSION_INCLUDE,
+      });
+    });
+
+    return this.toDto(
+      updated,
+      isMentor ? SessionViewRole.MENTOR : SessionViewRole.MENTEE,
+      now,
+    );
+  }
+
+  // =========================================================================
+  // UC-23 · Mentor chốt kết quả buổi hẹn
+  // =========================================================================
+
+  /** BR-52, BR-55 · Mentor đánh dấu buổi đã hoàn thành */
+  async complete(
+    userId: string,
+    id: string,
+    dto: CompleteSessionDto,
+  ): Promise<SessionItemDto> {
+    const session = await this.requireParticipant(userId, id);
+    const now = new Date();
+
+    if (session.mentorId !== userId) {
+      throw new ForbiddenException(
+        'Chỉ Mentor của buổi hẹn được đánh dấu buổi đã hoàn thành.',
+      );
+    }
+    if (!canComplete(session.status, session.endAt, true, now)) {
+      throw this.explainCannotSettle(session.status, session.endAt, now);
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) =>
+      this.settleAsCompleted(tx, {
+        id,
+        mentorId: session.mentorId,
+        menteeId: session.menteeId,
+        startAt: session.startAt,
+        mentorName: session.mentor.fullName,
+        privateNote: dto.privateNote ?? null,
+        now,
+      }),
+    );
+
+    return this.toDto(updated, SessionViewRole.MENTOR, now);
+  }
+
+  /** BR-54 · Mentor đánh dấu vắng mặt, trong 48 giờ sau giờ kết thúc */
+  async markNoShow(
+    userId: string,
+    id: string,
+    dto: NoShowSessionDto,
+  ): Promise<SessionItemDto> {
+    const session = await this.requireParticipant(userId, id);
+    const now = new Date();
+
+    if (session.mentorId !== userId) {
+      throw new ForbiddenException(
+        'Chỉ Mentor của buổi hẹn được đánh dấu vắng mặt.',
+      );
+    }
+    if (!canMarkNoShow(session.status, session.endAt, true, now)) {
+      throw this.explainCannotSettle(session.status, session.endAt, now);
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.mentoringSession.updateMany({
+        where: { id, mentorId: userId, status: 'CONFIRMED' },
+        data: {
+          status: 'NO_SHOW',
+          noShowReason: dto.reason,
+          completedAt: now,
+        },
+      });
+
+      if (count === 0) {
+        throw new ConflictException(
+          'Buổi hẹn này vừa đổi trạng thái. Bạn tải lại giúp mình nhé.',
+        );
+      }
+
+      // BR-54 · KHÔNG tăng số buổi hoàn thành, và buổi này không được đánh giá.
+      // Cũng không sinh thông báo: ma trận ở mục 8 của tài liệu nghiệp vụ không
+      // có mốc nào cho việc này. Mentee vẫn thấy trạng thái và lý do ở tab Đã qua.
+      return tx.mentoringSession.findUniqueOrThrow({
+        where: { id },
+        include: SESSION_INCLUDE,
+      });
+    });
+
+    return this.toDto(updated, SessionViewRole.MENTOR, now);
+  }
+
+  /**
+   * BR-53 · Buổi CONFIRMED quá 48 giờ kể từ giờ kết thúc thì tự thành COMPLETED.
+   *
+   * Dùng cho công việc định kỳ J-04. Xử lý từng buổi trong giao dịch riêng để
+   * một buổi lỗi không làm hỏng cả lượt chạy, và an toàn khi chạy lại vì câu ghi
+   * có kèm điều kiện `status = CONFIRMED`.
+   */
+  async autoCompleteOverdue(): Promise<number> {
+    const now = new Date();
+    const cutoff = new Date(now.getTime() - SETTLE_WINDOW_HOURS * HOUR);
+
+    const overdue = await this.prisma.mentoringSession.findMany({
+      where: { status: 'CONFIRMED', endAt: { lte: cutoff } },
+      select: {
+        id: true,
+        mentorId: true,
+        menteeId: true,
+        startAt: true,
+        mentor: { select: { fullName: true } },
+      },
+      take: 200,
+    });
+
+    let done = 0;
+
+    for (const session of overdue) {
+      try {
+        await this.prisma.$transaction((tx) =>
+          this.settleAsCompleted(tx, {
+            id: session.id,
+            mentorId: session.mentorId,
+            menteeId: session.menteeId,
+            startAt: session.startAt,
+            mentorName: session.mentor.fullName,
+            privateNote: null,
+            now,
+          }),
+        );
+        done += 1;
+      } catch (error) {
+        this.logger.warn(
+          `Không tự hoàn thành được buổi ${session.id}: ${String(error)}`,
+        );
+      }
+    }
+
+    return done;
+  }
+
+  /**
+   * Phần dùng chung của việc chuyển buổi sang COMPLETED, cho cả trường hợp
+   * mentor tự bấm (BR-52) và hệ thống tự chuyển (BR-53).
+   */
+  private async settleAsCompleted(
+    tx: Prisma.TransactionClient,
+    input: {
+      id: string;
+      mentorId: string;
+      menteeId: string;
+      startAt: Date;
+      mentorName: string;
+      privateNote: string | null;
+      now: Date;
+    },
+  ): Promise<SessionRow> {
+    const { count } = await tx.mentoringSession.updateMany({
+      where: { id: input.id, status: 'CONFIRMED' },
+      data: {
+        status: 'COMPLETED',
+        completedAt: input.now,
+        ...(input.privateNote !== null
+          ? { mentorPrivateNote: input.privateNote }
+          : {}),
+      },
+    });
+
+    if (count === 0) {
+      throw new ConflictException(
+        'Buổi hẹn này vừa đổi trạng thái. Bạn tải lại giúp mình nhé.',
+      );
+    }
+
+    // BR-55 · Tăng số buổi hoàn thành của cả hai bên. Dùng updateMany vì hồ sơ
+    // Mentee không bắt buộc tồn tại — updateMany không báo lỗi khi không có dòng
+    // nào khớp, còn update thì ném ngoại lệ.
+    await tx.menteeProfile.updateMany({
+      where: { userId: input.menteeId },
+      data: { completedSessionCount: { increment: 1 } },
+    });
+    await tx.mentorProfile.updateMany({
+      where: { userId: input.mentorId },
+      data: { completedSessionCount: { increment: 1 } },
+    });
+
+    // N-06 · Cả hai bên được thông báo; riêng Mentee kèm lời nhắc đánh giá
+    const when = formatVnDateTime(input.startAt);
+    await tx.notification.createMany({
+      data: [
+        {
+          userId: input.menteeId,
+          type: 'SESSION_COMPLETED',
+          title: 'Buổi mentoring đã hoàn thành',
+          body:
+            `Buổi với ${input.mentorName} lúc ${when} đã xong. ` +
+            `Bạn đánh giá giúp Mentor một chút nhé, chỉ mất một phút.`,
+          linkUrl: `/me/sessions/${input.id}`,
+          payload: { sessionId: input.id },
+        },
+        {
+          userId: input.mentorId,
+          type: 'SESSION_COMPLETED',
+          title: 'Buổi mentoring đã hoàn thành',
+          body: `Buổi lúc ${when} đã được ghi nhận là hoàn thành.`,
+          linkUrl: `/me/sessions/${input.id}`,
+          payload: { sessionId: input.id },
+        },
+      ],
+    });
+
+    return tx.mentoringSession.findUniqueOrThrow({
+      where: { id: input.id },
+      include: SESSION_INCLUDE,
+    });
+  }
+
+  // =========================================================================
   // Hỗ trợ
   // =========================================================================
+
+  /** Hai bên tham gia buổi hẹn đều gọi được; người ngoài thì không thấy gì */
+  private async requireParticipant(userId: string, id: string) {
+    const session = await this.prisma.mentoringSession.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        mentorId: true,
+        menteeId: true,
+        status: true,
+        startAt: true,
+        endAt: true,
+        mentor: { select: { fullName: true } },
+        mentee: { select: { fullName: true } },
+      },
+    });
+
+    if (!session || (session.mentorId !== userId && session.menteeId !== userId)) {
+      throw new NotFoundException('Không tìm thấy buổi hẹn này.');
+    }
+
+    return session;
+  }
+
+  /** Câu trả lời cho các ngoại lệ E1, E2, E4 của UC-22 */
+  private explainCannotCancel(
+    status: SessionStatus,
+    startAt: Date,
+    now: Date,
+  ): BadRequestException | ConflictException {
+    if (status !== 'PENDING' && status !== 'CONFIRMED') {
+      return new ConflictException(
+        'Buổi hẹn này đã kết thúc hoặc đã bị hủy nên không hủy được nữa.',
+      );
+    }
+
+    if (startAt.getTime() <= now.getTime()) {
+      return new BadRequestException(
+        'Giờ hẹn đã trôi qua nên không hủy được nữa.',
+      );
+    }
+
+    // BR-48 · Còn dưới 24 giờ. Nói rõ vì sao thay vì chỉ báo "không được"
+    return new BadRequestException(
+      `Chỉ hủy được khi còn tối thiểu ${CANCEL_NOTICE_HOURS} giờ trước giờ hẹn, ` +
+        `để bên còn lại kịp sắp xếp lại. Bạn nhắn trực tiếp cho họ giúp mình nhé.`,
+    );
+  }
+
+  /** Câu trả lời khi không chốt được kết quả buổi (BR-52, BR-54) */
+  private explainCannotSettle(
+    status: SessionStatus,
+    endAt: Date,
+    now: Date,
+  ): BadRequestException | ConflictException {
+    if (status === 'COMPLETED') {
+      return new ConflictException('Buổi hẹn này đã được ghi nhận hoàn thành.');
+    }
+    if (status === 'NO_SHOW') {
+      return new ConflictException('Buổi hẹn này đã được đánh dấu vắng mặt.');
+    }
+    if (status !== 'CONFIRMED') {
+      return new ConflictException(
+        'Chỉ buổi hẹn đã xác nhận mới chốt được kết quả.',
+      );
+    }
+    if (endAt.getTime() > now.getTime()) {
+      return new BadRequestException(
+        'Buổi hẹn chưa kết thúc. Bạn chốt kết quả sau khi buổi diễn ra nhé.',
+      );
+    }
+
+    // BR-54 · Quá 48 giờ: J-04 đã tự chuyển sang COMPLETED
+    return new ConflictException(
+      `Đã quá ${SETTLE_WINDOW_HOURS} giờ kể từ giờ kết thúc nên hệ thống đã tự ` +
+        `ghi nhận buổi này là hoàn thành.`,
+    );
+  }
 
   /** BR-43 · Chỉ mentor của buổi đó, và chỉ khi buổi đang PENDING */
   private async requireRespondable(userId: string, id: string) {
@@ -402,26 +788,41 @@ export class SessionsService {
       case SessionTab.UPCOMING:
         return { ...mine, status: 'CONFIRMED', endAt: { gt: now } };
 
-      case SessionTab.TO_REVIEW:
-        // Mentor: buổi đã qua giờ mà chưa chốt kết quả (việc của M-12)
-        // Mentee: buổi đã hoàn thành mà chưa viết đánh giá (việc của M-13)
+      case SessionTab.TO_REVIEW: {
+        // Mentor: buổi đã qua giờ mà chưa chốt kết quả (BR-52, BR-54)
+        // Mentee: buổi đã hoàn thành, chưa đánh giá, còn trong 14 ngày (mục 5.2)
+        const reviewFrom = new Date(now.getTime() - REVIEW_WINDOW_DAYS * DAY);
         return asMentor
           ? { ...mine, status: 'CONFIRMED', endAt: { lte: now } }
-          : { ...mine, status: 'COMPLETED', review: { is: null } };
+          : {
+              ...mine,
+              status: 'COMPLETED',
+              review: { is: null },
+              completedAt: { gte: reviewFrom },
+            };
+      }
 
-      case SessionTab.PAST:
+      case SessionTab.PAST: {
         // Với mentee, buổi CONFIRMED đã qua giờ cũng vào đây: mentee không có
         // việc gì để làm với nó nên đừng bắt họ nhìn ở tab "cần xử lý"
+        const reviewFrom = new Date(now.getTime() - REVIEW_WINDOW_DAYS * DAY);
         return asMentor
           ? { ...mine, status: { in: [...TERMINAL, 'COMPLETED'] } }
           : {
               ...mine,
               OR: [
                 { status: { in: TERMINAL } },
-                { status: 'COMPLETED', review: { isNot: null } },
                 { status: 'CONFIRMED', endAt: { lte: now } },
+                // Đã đánh giá, hoặc đã quá cửa sổ 14 ngày nên không đánh giá nữa
+                { status: 'COMPLETED', review: { isNot: null } },
+                {
+                  status: 'COMPLETED',
+                  review: { is: null },
+                  completedAt: { lt: reviewFrom },
+                },
               ],
             };
+      }
     }
   }
 
@@ -516,7 +917,20 @@ export class SessionsService {
       hasReview: row.review !== null,
       canCancel: canCancel(row.status, row.startAt, now),
       canRespond: asMentor && row.status === 'PENDING',
+      canComplete: canComplete(row.status, row.endAt, asMentor, now),
+      canMarkNoShow: canMarkNoShow(row.status, row.endAt, asMentor, now),
 
+      autoCompleteAt:
+        row.status === 'CONFIRMED' && row.endAt.getTime() <= now.getTime()
+          ? autoCompleteAt(row.endAt).toISOString()
+          : null,
+
+      noShowReason: row.noShowReason,
+
+      // BR-63 · Ghi chú riêng chỉ mentor của buổi đó xem được
+      mentorPrivateNote: asMentor ? row.mentorPrivateNote : null,
+
+      completedAt: row.completedAt?.toISOString() ?? null,
       createdAt: row.createdAt.toISOString(),
     };
   }

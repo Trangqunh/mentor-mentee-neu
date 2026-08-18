@@ -22,7 +22,10 @@ import {
   RequireVerifiedEmail,
 } from '../common/decorators/auth.decorators';
 import {
+  CancelSessionDto,
+  CompleteSessionDto,
   ConfirmSessionDto,
+  NoShowSessionDto,
   RejectSessionDto,
   SessionItemDto,
   SessionListDto,
@@ -96,6 +99,71 @@ export class SessionsController {
     @Body() dto: ConfirmSessionDto,
   ): Promise<SessionItemDto> {
     return this.service.confirm(userId, id, dto);
+  }
+
+  @Post(':id/cancel')
+  @ApiOperation({
+    summary: 'Hủy buổi hẹn (UC-22)',
+    description:
+      'Cả Mentee và Mentor đều hủy được. Chỉ hủy khi buổi đang chờ hoặc đã xác ' +
+      'nhận VÀ còn tối thiểu 24 giờ trước giờ hẹn (BR-48). Bắt buộc nêu lý do ' +
+      'từ 10 ký tự, lý do được gửi cho bên còn lại (BR-49). Khung giờ trở lại ' +
+      'trống ngay (BR-50). Hệ thống KHÔNG hỗ trợ đổi giờ — muốn đổi thì hủy rồi ' +
+      'đặt lại (BR-56).',
+  })
+  @ApiOkResponse({ type: SessionItemDto })
+  @ApiBadRequestResponse({ description: 'Còn dưới 24 giờ, hoặc lý do quá ngắn' })
+  @ApiNotFoundResponse({ description: 'Không tham gia buổi hẹn này' })
+  @ApiConflictResponse({
+    description: 'Buổi đã kết thúc, hoặc bên kia vừa hủy trước',
+  })
+  cancel(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CancelSessionDto,
+  ): Promise<SessionItemDto> {
+    return this.service.cancel(userId, id, dto);
+  }
+
+  @Post(':id/complete')
+  @ApiOperation({
+    summary: 'Mentor đánh dấu buổi đã hoàn thành (UC-23)',
+    description:
+      'Chỉ Mentor, và chỉ sau giờ kết thúc (BR-52). Tăng số buổi hoàn thành của ' +
+      'cả hai bên (BR-55). Nếu Mentor không bấm thì sau 48 giờ hệ thống tự ' +
+      'chuyển (BR-53). Ghi chú kèm theo là ghi chú RIÊNG, Mentee không thấy (BR-63).',
+  })
+  @ApiOkResponse({ type: SessionItemDto })
+  @ApiBadRequestResponse({ description: 'Buổi chưa kết thúc' })
+  @ApiForbiddenResponse({ description: 'Không phải Mentor của buổi này' })
+  @ApiConflictResponse({ description: 'Buổi đã được chốt kết quả trước đó' })
+  complete(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CompleteSessionDto,
+  ): Promise<SessionItemDto> {
+    return this.service.complete(userId, id, dto);
+  }
+
+  @Post(':id/no-show')
+  @ApiOperation({
+    summary: 'Mentor đánh dấu vắng mặt (UC-23)',
+    description:
+      'Chỉ Mentor, chỉ trong 48 giờ sau giờ kết thúc, bắt buộc nêu lý do (BR-54). ' +
+      'Buổi vắng mặt KHÔNG được đánh giá và KHÔNG tính vào số buổi hoàn thành.',
+  })
+  @ApiOkResponse({ type: SessionItemDto })
+  @ApiBadRequestResponse({ description: 'Buổi chưa kết thúc, hoặc lý do quá ngắn' })
+  @ApiForbiddenResponse({ description: 'Không phải Mentor của buổi này' })
+  @ApiConflictResponse({
+    description: 'Đã quá 48 giờ nên buổi đã tự thành hoàn thành',
+  })
+  markNoShow(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: NoShowSessionDto,
+  ): Promise<SessionItemDto> {
+    return this.service.markNoShow(userId, id, dto);
   }
 
   @Post(':id/reject')

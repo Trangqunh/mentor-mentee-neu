@@ -121,6 +121,58 @@ export class RejectSessionDto {
   reason!: string;
 }
 
+export class CancelSessionDto {
+  @ApiProperty({
+    description: `Lý do hủy, tối thiểu ${REASON_MIN} ký tự (BR-49). Được gửi cho bên còn lại`,
+    example: 'Mình có việc gia đình đột xuất, xin lỗi bạn.',
+  })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString({ message: 'Vui lòng nêu lý do hủy' })
+  @MinLength(REASON_MIN, {
+    message:
+      `Lý do cần ít nhất ${REASON_MIN} ký tự. Bên còn lại đã sắp xếp thời gian ` +
+      `cho buổi này nên xứng đáng có một lời giải thích.`,
+  })
+  @MaxLength(REASON_MAX, { message: `Lý do tối đa ${REASON_MAX} ký tự` })
+  reason!: string;
+}
+
+export class NoShowSessionDto {
+  @ApiProperty({
+    description: `Lý do đánh dấu vắng mặt, tối thiểu ${REASON_MIN} ký tự (BR-54)`,
+    example: 'Mình đã chờ 20 phút trong phòng họp nhưng bạn không vào.',
+  })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString({ message: 'Vui lòng nêu lý do' })
+  @MinLength(REASON_MIN, {
+    message:
+      `Lý do cần ít nhất ${REASON_MIN} ký tự. Đánh dấu vắng mặt ảnh hưởng tới ` +
+      `Mentee nên cần ghi rõ chuyện gì đã xảy ra.`,
+  })
+  @MaxLength(REASON_MAX, { message: `Lý do tối đa ${REASON_MAX} ký tự` })
+  reason!: string;
+}
+
+export class CompleteSessionDto {
+  @ApiPropertyOptional({
+    description:
+      'Ghi chú riêng của Mentor về buổi này. Chỉ Mentor đó và Admin xem được, ' +
+      'Mentee KHÔNG thấy (BR-63)',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(REASON_MAX, { message: `Ghi chú tối đa ${REASON_MAX} ký tự` })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
+  privateNote?: string | null;
+}
+
 // ---------------------------------------------------------------------------
 // Kiểu trả về
 // ---------------------------------------------------------------------------
@@ -225,6 +277,41 @@ export class SessionItemDto {
       'Người đang xem có được xác nhận / từ chối buổi này không (BR-43)',
   })
   canRespond!: boolean;
+
+  @ApiProperty({
+    description: 'Mentor được đánh dấu buổi đã hoàn thành không (BR-52)',
+  })
+  canComplete!: boolean;
+
+  @ApiProperty({
+    description:
+      'Mentor được đánh dấu vắng mặt không — chỉ trong 48 giờ sau giờ kết thúc (BR-54)',
+  })
+  canMarkNoShow!: boolean;
+
+  @ApiProperty({
+    nullable: true,
+    description:
+      'Mốc hệ thống tự cho buổi là hoàn thành nếu Mentor không chốt (BR-53). ' +
+      'Chỉ có với buổi CONFIRMED đã qua giờ kết thúc',
+  })
+  autoCompleteAt!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    description: 'Lý do Mentor đánh dấu vắng mặt (BR-54)',
+  })
+  noShowReason!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    description:
+      'Ghi chú riêng của Mentor. Chỉ trả về khi người xem CHÍNH LÀ Mentor đó, ' +
+      'Mentee luôn nhận null (BR-63)',
+  })
+  mentorPrivateNote!: string | null;
+
+  @ApiProperty({ nullable: true }) completedAt!: string | null;
 
   @ApiProperty() createdAt!: string;
 }

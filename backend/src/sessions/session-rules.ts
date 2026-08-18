@@ -16,7 +16,26 @@ export const RESPOND_CUTOFF_HOURS = 2;
 /** BR-48 · Chỉ hủy được khi còn tối thiểu 24 giờ trước giờ hẹn */
 export const CANCEL_NOTICE_HOURS = 24;
 
+/**
+ * BR-53, BR-54 · Cửa sổ 48 giờ sau giờ kết thúc.
+ *
+ * Một con số dùng cho hai việc ngược nhau: trong 48 giờ đó mentor được đánh dấu
+ * hoàn thành hoặc vắng mặt; hết 48 giờ mà chưa ai bấm thì hệ thống tự cho là
+ * hoàn thành. Cùng một mốc nên khai một lần.
+ */
+export const SETTLE_WINDOW_HOURS = 48;
+
+/** BR-51 · Đếm số lần hủy trong 30 ngày gần nhất */
+export const CANCEL_WINDOW_DAYS = 30;
+
+/** BR-51 · Đạt mức này thì sinh cảnh báo trong khu vực quản trị */
+export const CANCEL_WARNING_THRESHOLD = 3;
+
+/** Mục 5.2 · Buổi đã hoàn thành nằm ở tab "Chờ đánh giá" trong 14 ngày */
+export const REVIEW_WINDOW_DAYS = 14;
+
 const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 
 /**
  * BR-45 · Mốc yêu cầu tự hết hạn.
@@ -61,6 +80,49 @@ export function canCancel(
   ];
   if (!cancellable.includes(status)) return false;
   return startAt.getTime() - now.getTime() >= CANCEL_NOTICE_HOURS * HOUR;
+}
+
+/**
+ * BR-52 · Mentor đánh dấu buổi đã hoàn thành.
+ *
+ * Chỉ sau giờ kết thúc. Không đặt giới hạn trên: nếu quá 48 giờ thì công việc
+ * định kỳ J-04 đã tự chuyển sang COMPLETED, nên trên thực tế cửa sổ này tự đóng.
+ */
+export function canComplete(
+  status: SessionStatus,
+  endAt: Date,
+  isMentor: boolean,
+  now = new Date(),
+): boolean {
+  return isMentor && status === 'CONFIRMED' && endAt.getTime() <= now.getTime();
+}
+
+/**
+ * BR-54 · Mentor đánh dấu vắng mặt.
+ *
+ * Chỉ trong 48 giờ sau giờ kết thúc. Quá hạn thì buổi đã thành COMPLETED và
+ * không quay lại được — có chủ đích: đánh dấu vắng mặt là việc ảnh hưởng tới
+ * mentee nên không để mở vô thời hạn.
+ */
+export function canMarkNoShow(
+  status: SessionStatus,
+  endAt: Date,
+  isMentor: boolean,
+  now = new Date(),
+): boolean {
+  if (!isMentor || status !== 'CONFIRMED') return false;
+  const end = endAt.getTime();
+  return end <= now.getTime() && now.getTime() < end + SETTLE_WINDOW_HOURS * HOUR;
+}
+
+/** Mốc hệ thống tự cho buổi là hoàn thành nếu không ai chốt (BR-53) */
+export function autoCompleteAt(endAt: Date): Date {
+  return new Date(endAt.getTime() + SETTLE_WINDOW_HOURS * HOUR);
+}
+
+/** Mốc buổi đã hoàn thành rời khỏi tab "Chờ đánh giá" (mục 5.2) */
+export function reviewWindowEndsAt(completedAt: Date): Date {
+  return new Date(completedAt.getTime() + REVIEW_WINDOW_DAYS * DAY);
 }
 
 /** "19:00 thứ ba, 18/08/2026" theo giờ Việt Nam, dùng trong nội dung thông báo */
