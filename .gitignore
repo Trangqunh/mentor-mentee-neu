@@ -92,3 +92,5 @@ _*.txt
 # Không phải nội dung, không được commit.
 # ---------------------------------------------------------------------------
 ~$*
+# Word cũng ghi file phục hồi "~WRL0005.tmp" ngay cạnh tài liệu đang mở
+~WRL*.tmp

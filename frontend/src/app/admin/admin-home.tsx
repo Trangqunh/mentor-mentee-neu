@@ -30,15 +30,17 @@ const SCREENS: {
     code: 'A-02',
     icon: Users,
     title: 'Quản lý người dùng',
-    desc: 'Tìm kiếm, xem hồ sơ, khóa và mở khóa tài khoản',
+    desc: 'Tìm kiếm, khóa và mở khóa tài khoản, gửi link đặt lại mật khẩu',
     planned: 'Tuần 3, ngày 4',
+    href: '/admin/users',
   },
   {
     code: 'A-03',
     icon: UsersRound,
     title: 'Quản lý Mentor',
-    desc: 'Đổi trạng thái hoạt động, tạm ngưng, thu hồi vai trò Mentor',
+    desc: 'Tạm ngưng, kích hoạt lại, thu hồi vai trò Mentor',
     planned: 'Tuần 3, ngày 4',
+    href: '/admin/mentors',
   },
   {
     code: 'A-07',
@@ -46,6 +48,7 @@ const SCREENS: {
     title: 'Quản lý danh mục',
     desc: 'Thêm, sửa, ngưng dùng lĩnh vực, kỹ năng, chuyên ngành',
     planned: 'Tuần 3, ngày 4',
+    href: '/admin/catalog',
   },
   {
     code: 'A-04',
@@ -61,6 +64,7 @@ const SCREENS: {
     title: 'Quản lý đánh giá',
     desc: 'Ẩn đánh giá không phù hợp, không xóa cứng',
     planned: 'Tuần 3, ngày 5',
+    href: '/admin/reviews',
   },
   {
     code: 'A-06',
@@ -68,6 +72,7 @@ const SCREENS: {
     title: 'Theo dõi buổi mentoring',
     desc: 'Xem toàn bộ buổi hẹn, hủy khi có vi phạm',
     planned: 'Tuần 3, ngày 5',
+    href: '/admin/sessions',
   },
 ];
 

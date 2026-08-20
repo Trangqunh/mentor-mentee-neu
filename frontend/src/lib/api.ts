@@ -622,6 +622,141 @@ export interface ApplicationList {
 }
 
 /** Lỗi từ API, đã lấy sẵn thông báo tiếng Việt do backend trả về */
+// --- Quản trị (M-15) -------------------------------------------------------
+
+export type UserRole = 'MENTEE' | 'MENTOR' | 'ADMIN';
+export type UserStatus = 'ACTIVE' | 'LOCKED';
+
+/** BR-74 · Mọi hành động đổi trạng thái của Admin đều phải nêu lý do */
+export const ADMIN_REASON_MIN = 10;
+export const ADMIN_REASON_MAX = 1000;
+
+interface Paged {
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  fullName: string;
+  avatarUrl: string | null;
+  status: UserStatus;
+  roles: UserRole[];
+  emailVerified: boolean;
+  joinedAt: string;
+  lockedAt: string | null;
+  lockedReason: string | null;
+  lockedByName: string | null;
+  menteeSessionCount: number;
+  mentorSessionCount: number;
+  mentorStatus: MentorStatus | null;
+  /** BR-10 · Admin không tự khóa chính mình, nên nút bị vô hiệu hóa */
+  isSelf: boolean;
+}
+
+export interface AdminUserList extends Paged {
+  items: AdminUser[];
+}
+
+export interface LockUserResult {
+  user: AdminUser;
+  /** Số buổi hẹn trong tương lai bị hủy tự động theo BR-70 */
+  cancelledSessions: number;
+}
+
+export interface AdminMentor {
+  userId: string;
+  fullName: string;
+  email: string;
+  avatarUrl: string | null;
+  status: MentorStatus;
+  mentorType: MentorType | null;
+  headline: string | null;
+  /** Null khi chưa đủ 3 đánh giá (BR-23) */
+  ratingAvg: number | null;
+  ratingCount: number;
+  completedSessionCount: number;
+  activeSessionCount: number;
+  approvedAt: string | null;
+  statusChangedAt: string | null;
+  statusReason: string | null;
+  statusChangedByName: string | null;
+  accountLocked: boolean;
+}
+
+export interface AdminMentorList extends Paged {
+  items: AdminMentor[];
+}
+
+export interface AdminReview {
+  id: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+  mentorId: string;
+  mentorName: string;
+  menteeName: string;
+  topicText: string;
+  sessionId: string;
+  isHidden: boolean;
+  hiddenAt: string | null;
+  hiddenReason: string | null;
+  hiddenByName: string | null;
+}
+
+export interface AdminReviewList extends Paged {
+  items: AdminReview[];
+  hiddenCount: number;
+}
+
+export interface AdminSession {
+  id: string;
+  status: SessionStatus;
+  topicText: string;
+  startAt: string;
+  endAt: string;
+  durationMinutes: number;
+  mode: SessionMode;
+  mentorId: string;
+  mentorName: string;
+  menteeId: string;
+  menteeName: string;
+  cancelReason: string | null;
+  cancelledByRole: string | null;
+  rejectReason: string | null;
+  noShowReason: string | null;
+  /** BR-72 · Admin còn hủy được không */
+  canCancel: boolean;
+  createdAt: string;
+}
+
+export interface AdminSessionList extends Paged {
+  items: AdminSession[];
+  countByStatus: Partial<Record<SessionStatus, number>>;
+}
+
+/** Ba loại danh mục dùng chung một bộ endpoint */
+export type CatalogKind = 'fields' | 'skills' | 'majors';
+
+export interface AdminCatalogItem {
+  id: string;
+  name: string;
+  slug: string;
+  isActive: boolean;
+  sortOrder: number;
+  /** Số hồ sơ đang chọn mục này, dùng để cảnh báo trước khi ngưng sử dụng */
+  usageCount: number;
+}
+
+export interface UpsertCatalogItemInput {
+  name: string;
+  sortOrder?: number;
+  isActive?: boolean;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -641,6 +776,24 @@ export const tokenStore = {
     accessToken = token;
   },
 };
+
+/**
+ * Ghép chuỗi truy vấn, bỏ qua tham số rỗng.
+ *
+ * Bỏ `undefined`, chuỗi rỗng và `page = 1` để địa chỉ gọi API gọn đúng bằng bộ
+ * lọc đang thật sự áp dụng. Nhờ vậy khóa nhận diện lượt tải ở các màn hình quản
+ * trị cũng gọn theo, và bấm đổi bộ lọc rồi bấm về mặc định không thành hai lượt
+ * tải khác nhau cho cùng một kết quả.
+ */
+function buildQuery(params: Record<string, string | number | boolean | undefined>): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === '') continue;
+    if (key === 'page' && value === 1) continue;
+    query.set(key, String(value));
+  }
+  return query.size > 0 ? `?${query}` : '';
+}
 
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -1003,6 +1156,115 @@ export const api = {
     request<MentorApplication>(`/admin/mentor-applications/${id}/reject`, {
       method: 'POST',
       body: { reason },
+    }),
+
+  // --- Quản trị · Người dùng (A-02) ---------------------------------------
+
+  adminUsers: (params: {
+    q?: string;
+    role?: UserRole;
+    status?: UserStatus;
+    page?: number;
+  }) => request<AdminUserList>(`/admin/users${buildQuery(params)}`),
+
+  lockUser: (id: string, reason: string) =>
+    request<LockUserResult>(`/admin/users/${id}/lock`, {
+      method: 'POST',
+      body: { reason },
+    }),
+
+  unlockUser: (id: string) =>
+    request<AdminUser>(`/admin/users/${id}/unlock`, { method: 'POST' }),
+
+  sendPasswordReset: (id: string) =>
+    request<{ message: string }>(`/admin/users/${id}/send-password-reset`, {
+      method: 'POST',
+    }),
+
+  // --- Quản trị · Mentor (A-03) -------------------------------------------
+
+  adminMentors: (params: {
+    q?: string;
+    status?: MentorStatus;
+    mentorType?: MentorType;
+    minRating?: number;
+    sort?: 'sessions' | 'rating' | 'newest';
+    page?: number;
+  }) => request<AdminMentorList>(`/admin/mentors${buildQuery(params)}`),
+
+  suspendMentor: (id: string, reason: string) =>
+    request<AdminMentor>(`/admin/mentors/${id}/suspend`, {
+      method: 'POST',
+      body: { reason },
+    }),
+
+  activateMentor: (id: string) =>
+    request<AdminMentor>(`/admin/mentors/${id}/activate`, { method: 'POST' }),
+
+  revokeMentor: (id: string, reason: string) =>
+    request<AdminMentor>(`/admin/mentors/${id}/revoke`, {
+      method: 'POST',
+      body: { reason },
+    }),
+
+  // --- Quản trị · Đánh giá (A-05) -----------------------------------------
+
+  adminReviews: (params: {
+    rating?: number;
+    isHidden?: boolean;
+    mentorId?: string;
+    page?: number;
+  }) => request<AdminReviewList>(`/admin/reviews${buildQuery(params)}`),
+
+  hideReview: (id: string, reason: string) =>
+    request<AdminReview>(`/admin/reviews/${id}/hide`, {
+      method: 'POST',
+      body: { reason },
+    }),
+
+  unhideReview: (id: string) =>
+    request<AdminReview>(`/admin/reviews/${id}/unhide`, { method: 'POST' }),
+
+  // --- Quản trị · Buổi mentoring (A-06) -----------------------------------
+
+  adminSessions: (params: {
+    status?: SessionStatus;
+    mentorId?: string;
+    from?: string;
+    to?: string;
+    page?: number;
+  }) => request<AdminSessionList>(`/admin/sessions${buildQuery(params)}`),
+
+  adminCancelSession: (id: string, reason: string) =>
+    request<AdminSession>(`/admin/sessions/${id}/cancel`, {
+      method: 'POST',
+      body: { reason },
+    }),
+
+  // --- Quản trị · Danh mục (A-07) -----------------------------------------
+
+  adminCatalog: (kind: CatalogKind) =>
+    request<AdminCatalogItem[]>(`/admin/catalog/${kind}`),
+
+  createCatalogItem: (kind: CatalogKind, body: UpsertCatalogItemInput) =>
+    request<AdminCatalogItem>(`/admin/catalog/${kind}`, {
+      method: 'POST',
+      body,
+    }),
+
+  updateCatalogItem: (
+    kind: CatalogKind,
+    id: string,
+    body: UpsertCatalogItemInput,
+  ) =>
+    request<AdminCatalogItem>(`/admin/catalog/${kind}/${id}`, {
+      method: 'PATCH',
+      body,
+    }),
+
+  removeCatalogItem: (kind: CatalogKind, id: string) =>
+    request<{ message: string }>(`/admin/catalog/${kind}/${id}`, {
+      method: 'DELETE',
     }),
 
   // --- Hệ thống -----------------------------------------------------------
