@@ -45,7 +45,9 @@ const PG_CODE = /^(?:\d{2}|P0)[0-9A-Z]{3}$/;
  * mất, chỉ còn lại câu văn dạng:
  *   conflicting key value violates exclusion constraint "no_overlap_hold"
  */
-function constraintFromMessage(message: string | undefined): string | undefined {
+function constraintFromMessage(
+  message: string | undefined,
+): string | undefined {
   return message ? /constraint "([^"]+)"/.exec(message)?.[1] : undefined;
 }
 

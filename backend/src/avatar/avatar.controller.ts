@@ -72,7 +72,10 @@ export class AvatarController {
     schema: {
       type: 'object',
       properties: {
-        avatarUrl: { type: 'string', example: '/uploads/avatars/abc-1f2e3d.jpg' },
+        avatarUrl: {
+          type: 'string',
+          example: '/uploads/avatars/abc-1f2e3d.jpg',
+        },
       },
     },
   })
@@ -96,7 +99,9 @@ export class AvatarController {
   @ApiOkResponse({
     schema: {
       type: 'object',
-      properties: { avatarUrl: { type: 'string', nullable: true, example: null } },
+      properties: {
+        avatarUrl: { type: 'string', nullable: true, example: null },
+      },
     },
   })
   remove(@CurrentUser('id') userId: string): Promise<{ avatarUrl: null }> {

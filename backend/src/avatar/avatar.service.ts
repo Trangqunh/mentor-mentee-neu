@@ -155,7 +155,9 @@ export class AvatarService {
    * Chỉ xóa tệp do chính hệ thống lưu. Dữ liệu mẫu có thể trỏ tới ảnh trên
    * Internet, mà đó không phải tệp của mình nên không được đụng tới.
    */
-  private async deleteStoredFile(url: string | null | undefined): Promise<void> {
+  private async deleteStoredFile(
+    url: string | null | undefined,
+  ): Promise<void> {
     if (!url?.startsWith(`${PUBLIC_PREFIX}/`)) return;
 
     const fileName = url.slice(PUBLIC_PREFIX.length + 1);
