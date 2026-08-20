@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { AdminModule } from './admin/admin.module';
 import { AuthModule } from './auth/auth.module';
 import { ApplicationsModule } from './applications/applications.module';
 import { AvailabilityModule } from './availability/availability.module';
@@ -39,6 +40,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ApplicationsModule,
     AvatarModule,
     JobsModule,
+    AdminModule,
   ],
   controllers: [HealthController],
   providers: [

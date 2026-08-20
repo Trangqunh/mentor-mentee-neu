@@ -10,6 +10,8 @@ import { TokenService } from './token.service';
   imports: [PassportModule, JwtModule.register({})],
   controllers: [AuthController],
   providers: [AuthService, TokenService, JwtStrategy],
-  exports: [TokenService],
+  // AuthService xuất ra cho A-02: Admin gửi được link đặt lại mật khẩu bằng
+  // đúng luồng quên mật khẩu mà người dùng tự bấm, thay vì có đường riêng
+  exports: [TokenService, AuthService],
 })
 export class AuthModule {}
