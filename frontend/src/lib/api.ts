@@ -538,6 +538,89 @@ export interface ConfirmSessionInput {
   mentorNote?: string | null;
 }
 
+// --- Đăng ký làm Mentor (M-14) ---------------------------------------------
+
+export type ApplicationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+/** Checklist 7 điều kiện của BR-14 */
+export interface MentorApplicationEligibility {
+  hasMentorType: boolean;
+  hasHeadline: boolean;
+  hasBio: boolean;
+  hasExperience: boolean;
+  hasField: boolean;
+  hasSkill: boolean;
+  hasTopic: boolean;
+  isComplete: boolean;
+}
+
+export interface MentorApplication {
+  id: string;
+  status: ApplicationStatus;
+  motivation: string;
+  submittedAt: string;
+  reviewedAt: string | null;
+  reviewedByName: string | null;
+  rejectReason: string | null;
+  /** BR-67 · Mốc được nộp lại, 7 ngày sau khi bị từ chối */
+  canReapplyAt: string | null;
+}
+
+export interface MyApplicationState {
+  /** BR-69 · Đã là Mentor thì ẩn hoàn toàn chức năng đăng ký */
+  isMentor: boolean;
+  eligibility: MentorApplicationEligibility;
+  canApply: boolean;
+  blockedReason: string | null;
+  latest: MentorApplication | null;
+}
+
+/** Bản chụp hồ sơ lúc gửi đơn (BR-66). Admin xét dựa trên bản này */
+export interface ApplicationSnapshot {
+  capturedAt?: string;
+  fullName?: string;
+  mentorType?: string | null;
+  headline?: string | null;
+  bio?: string | null;
+  yearsExperience?: number;
+  currentPosition?: string | null;
+  company?: string | null;
+  cohortYear?: number | null;
+  major?: string | null;
+  fields?: string[];
+  skills?: string[];
+  experiences?: {
+    type: string;
+    organization: string;
+    title: string;
+    startDate: string;
+    endDate: string | null;
+    description: string | null;
+  }[];
+  topics?: { title: string; description: string | null }[];
+}
+
+export interface ApplicationForReview extends MentorApplication {
+  userId: string;
+  fullName: string;
+  email: string;
+  avatarUrl: string | null;
+  joinedAt: string;
+  menteeSessionCount: number;
+  profileSnapshot: ApplicationSnapshot | null;
+  /** Ngoại lệ E5 · hồ sơ đã đổi sau khi gửi đơn */
+  profileChangedSinceSubmit: boolean;
+}
+
+export interface ApplicationList {
+  items: ApplicationForReview[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  pendingCount: number;
+}
+
 /** Lỗi từ API, đã lấy sẵn thông báo tiếng Việt do backend trả về */
 export class ApiError extends Error {
   constructor(
@@ -887,6 +970,39 @@ export const api = {
     request<ReviewResult>(`/me/reviews/${reviewId}`, {
       method: 'PATCH',
       body,
+    }),
+
+  // --- Đăng ký làm Mentor (M-14) ------------------------------------------
+
+  /** UC-26 · Checklist BR-14, đơn gần nhất, và lý do nếu chưa gửi được */
+  myApplicationState: () =>
+    request<MyApplicationState>('/me/mentor-application'),
+
+  submitApplication: (motivation: string) =>
+    request<MentorApplication>('/me/mentor-application', {
+      method: 'POST',
+      body: { motivation },
+    }),
+
+  // --- Quản trị · Đơn đăng ký Mentor (UC-27) ------------------------------
+
+  adminApplications: (params: { status?: ApplicationStatus; page?: number }) => {
+    const query = new URLSearchParams();
+    if (params.status) query.set('status', params.status);
+    if (params.page && params.page > 1) query.set('page', String(params.page));
+    const suffix = query.size > 0 ? `?${query}` : '';
+    return request<ApplicationList>(`/admin/mentor-applications${suffix}`);
+  },
+
+  approveApplication: (id: string) =>
+    request<MentorApplication>(`/admin/mentor-applications/${id}/approve`, {
+      method: 'POST',
+    }),
+
+  rejectApplication: (id: string, reason: string) =>
+    request<MentorApplication>(`/admin/mentor-applications/${id}/reject`, {
+      method: 'POST',
+      body: { reason },
     }),
 
   // --- Hệ thống -----------------------------------------------------------
