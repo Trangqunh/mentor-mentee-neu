@@ -446,7 +446,7 @@ hoặc nhiều ngoại lệ: **UC-01, UC-11, UC-14, UC-16, UC-17, UC-22, UC-24, 
 4. Khi đủ toàn bộ điều kiện, nút Gửi đơn được mở. Mentee nhập thêm phần
    "Lý do muốn trở thành Mentor" và gửi.
 5. Hệ thống tạo đơn ở trạng thái PENDING, **lưu bản chụp hồ sơ dạng JSON** tại thời
-   điểm gửi (BR-66), sinh thông báo cho Admin.
+   điểm gửi (BR-66). ~~Sinh thông báo cho Admin.~~ — **ĐÃ CẮT**, xem nhật ký 1.9.
 6. Mentee thấy trạng thái "Đơn đang được xem xét" trên trang hồ sơ.
 
 **Luồng chính — UC-27 (Admin duyệt)**
@@ -1069,6 +1069,7 @@ tiến trình bất kỳ lúc nào.
 
 | Ngày | Phiên bản | Thay đổi |
 |---|---|---|
+| 20/08/2026 | 1.9 | **UC-26 bước 5 bỏ việc sinh thông báo cho Admin khi có đơn mới.** Cùng lý do như thay đổi 1.8: mục 8 là chỗ đặc tả thông báo, mà ma trận ở mục 8 không có mốc nào cho việc này, và `NotificationType` cũng không có giá trị tương ứng — thêm thì phải viết một migration chỉ để đổi enum. Admin biết có đơn mới qua số đơn chờ hiện ngay trên tab "Chờ xét" của màn hình A-04, cập nhật mỗi lần mở màn hình. Đây là kênh đáng tin hơn thông báo: đơn chờ vẫn đếm đúng dù Admin đã đọc thông báo rồi bỏ qua |
 | 18/08/2026 | 1.8 | **UC-24 bước 7 bỏ việc sinh thông báo cho Mentor khi Mentee gửi đánh giá.** Bước 7 của UC-24 ghi "Sinh thông báo cho mentor", nhưng ghi chú ở cuối mục 8 lại nói rõ điều ngược lại: "việc mentee gửi đánh giá không thông báo cho mentor ngay mà gộp vào N-06". Hai chỗ tự mâu thuẫn. Chọn theo mục 8 vì đó là chỗ đặc tả thông báo, và vì `NotificationType` không có giá trị nào cho việc này — thêm thì phải viết một migration chỉ để đổi enum. Mentor vẫn biết buổi đã xong qua N-06, còn nội dung đánh giá thì đọc ở trang chi tiết buổi hẹn |
 | 16/08/2026 | 1.7 | **Mục 5.2 làm rõ ánh xạ 4 tab theo từng vai.** Bản 1.0 chỉ ghi tab "Chờ đánh giá" là "chỉ hiện với Mentee", nên khi lập trình M-11 thì tab đó rỗng vô nghĩa với Mentor. Nay tab thứ ba đổi ý nghĩa theo vai: Mentee thấy buổi chờ đánh giá, Mentor thấy buổi đã qua giờ mà chưa chốt kết quả — đúng là việc Mentor phải làm theo BR-52 và BR-54. Bảng viết lại thành hai cột để thấy rõ mỗi buổi hẹn luôn nằm ở đúng một tab với mỗi vai |
 | 16/08/2026 | 1.6 | **Cắt hẳn "Đề xuất giờ khác":** UC-19, UC-20, BR-46, thông báo N-04, công việc định kỳ J-03 đều đánh dấu ĐÃ CẮT; sơ đồ trạng thái ở mục 5.1 bỏ nhánh `RESCHEDULE_PROPOSED`; bảng chuyển trạng thái bỏ 3 dòng liên quan; mục 5.2 tab "Chờ xác nhận" chỉ còn PENDING; ma trận phân quyền sửa theo. **BR-11 viết lại:** nói rõ ảnh không bắt buộc, kiểm định dạng bằng chữ ký nhị phân của tệp thay vì tin `Content-Type`, và đổi nơi lưu từ Cloudinary sang đĩa của máy chạy backend. Lý do của cả hai thay đổi ghi ở mục 6 của `01-pham-vi-du-an.md` |
