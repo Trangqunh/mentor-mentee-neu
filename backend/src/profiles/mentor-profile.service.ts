@@ -3,10 +3,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { checkEligibility } from '../applications/application-rules';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   MAX_TOPICS,
-  MIN_BIO_LENGTH,
   type MentorProfileDto,
   type UpdateMentorProfileDto,
   type UpsertExperienceDto,
@@ -88,19 +88,17 @@ export class MentorProfileService {
     }));
     const topics = p?.topics ?? [];
 
-    const eligibility = {
-      hasMentorType: Boolean(p?.mentorType),
-      hasHeadline: Boolean(p?.headline),
-      hasBio: (p?.bio?.length ?? 0) >= MIN_BIO_LENGTH,
-      hasExperience: experiences.length > 0,
-      hasField: fields.length > 0,
-      hasSkill: skills.length > 0,
-      hasTopic: topics.some((t) => t.isActive),
-      isComplete: false,
-    };
-    eligibility.isComplete = Object.entries(eligibility)
-      .filter(([key]) => key !== 'isComplete')
-      .every(([, value]) => value === true);
+    // BR-14 · Dùng đúng hàm mà module đơn đăng ký dùng để chặn ở tầng server.
+    // Khai lại ở đây thì có ngày checklist tick đủ mà server vẫn từ chối đơn.
+    const eligibility = checkEligibility({
+      mentorType: p?.mentorType,
+      headline: p?.headline,
+      bio: p?.bio,
+      experienceCount: experiences.length,
+      fieldCount: fields.length,
+      skillCount: skills.length,
+      activeTopicCount: topics.filter((t) => t.isActive).length,
+    });
 
     return {
       exists: p !== null,

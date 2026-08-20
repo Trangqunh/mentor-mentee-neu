@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { AuthModule } from './auth/auth.module';
+import { ApplicationsModule } from './applications/applications.module';
 import { AvailabilityModule } from './availability/availability.module';
 import { AvatarModule } from './avatar/avatar.module';
 import { JobsModule } from './jobs/jobs.module';
@@ -35,6 +36,7 @@ import { PrismaModule } from './prisma/prisma.module';
     MentorsModule,
     SessionsModule,
     ReviewsModule,
+    ApplicationsModule,
     AvatarModule,
     JobsModule,
   ],
