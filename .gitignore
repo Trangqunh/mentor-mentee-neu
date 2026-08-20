@@ -85,3 +85,10 @@ _commit_msg.txt
 _*.log
 _*.js
 _*.txt
+
+# ---------------------------------------------------------------------------
+# File khóa tạm của Microsoft Office
+# Word tạo file "~$tên tài liệu.docx" khi đang mở tài liệu và tự xóa khi đóng.
+# Không phải nội dung, không được commit.
+# ---------------------------------------------------------------------------
+~$*
