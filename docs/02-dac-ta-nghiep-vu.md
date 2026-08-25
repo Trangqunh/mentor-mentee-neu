@@ -1028,11 +1028,11 @@ Bảy mốc thông báo in-app theo BR-75. Cột Email chỉ có dấu ở hai v
 
 | # | Sự kiện | Người nhận | In-app | Email | Dẫn tới |
 |---|---|---|:---:|:---:|---|
-| N-01 | Có yêu cầu mentoring mới | Mentor | X | – | Tab Chờ xác nhận |
+| N-01 | Có yêu cầu mentoring mới | Mentor | X | – | Chi tiết buổi hẹn |
 | N-02 | Yêu cầu được xác nhận | Mentee | X | – | Chi tiết buổi hẹn |
 | N-03 | Yêu cầu bị từ chối (kèm lý do) | Mentee | X | – | Trang tìm kiếm mentor |
 | ~~N-04~~ | ~~Mentor đề xuất giờ khác~~ | – | – | – | **ĐÃ CẮT (16/08)** |
-| N-05 | Buổi hẹn bị hủy (nêu ai hủy, lý do) | Bên còn lại | X | – | Tab Đã qua |
+| N-05 | Buổi hẹn bị hủy (nêu ai hủy, lý do) | Bên còn lại | X | – | Chi tiết buổi hẹn |
 | N-06 | Buổi hẹn đã hoàn thành | Mentee (kèm nhắc đánh giá) và Mentor | X | – | Form đánh giá |
 | N-07 | Đơn làm mentor được duyệt / bị từ chối | Người gửi đơn | X | – | Trang lịch rảnh hoặc trang hồ sơ |
 | — | Xác thực tài khoản | Người mới đăng ký | – | X | Trang xác thực |
@@ -1069,6 +1069,7 @@ tiến trình bất kỳ lúc nào.
 
 | Ngày | Phiên bản | Thay đổi |
 |---|---|---|
+| 25/08/2026 | 1.10 | **N-01 và N-05 dẫn tới chi tiết buổi hẹn thay vì dẫn tới một tab.** Bản 1.0 ghi N-01 dẫn tới "Tab Chờ xác nhận" và N-05 dẫn tới "Tab Đã qua". Khi lập trình M-16 mới thấy điều đó bắt người dùng tự đi tìm lại đúng buổi hẹn trong một danh sách, trong khi thông báo đã biết chính xác buổi nào. Nay cả hai lưu `link_url = /me/sessions/<id>`. Các mốc khác giữ nguyên; riêng N-03 vẫn dẫn về `/mentors` vì buổi hẹn bị từ chối thì việc cần làm tiếp là tìm Mentor khác, không phải xem lại yêu cầu đã trượt |
 | 20/08/2026 | 1.9 | **UC-26 bước 5 bỏ việc sinh thông báo cho Admin khi có đơn mới.** Cùng lý do như thay đổi 1.8: mục 8 là chỗ đặc tả thông báo, mà ma trận ở mục 8 không có mốc nào cho việc này, và `NotificationType` cũng không có giá trị tương ứng — thêm thì phải viết một migration chỉ để đổi enum. Admin biết có đơn mới qua số đơn chờ hiện ngay trên tab "Chờ xét" của màn hình A-04, cập nhật mỗi lần mở màn hình. Đây là kênh đáng tin hơn thông báo: đơn chờ vẫn đếm đúng dù Admin đã đọc thông báo rồi bỏ qua |
 | 18/08/2026 | 1.8 | **UC-24 bước 7 bỏ việc sinh thông báo cho Mentor khi Mentee gửi đánh giá.** Bước 7 của UC-24 ghi "Sinh thông báo cho mentor", nhưng ghi chú ở cuối mục 8 lại nói rõ điều ngược lại: "việc mentee gửi đánh giá không thông báo cho mentor ngay mà gộp vào N-06". Hai chỗ tự mâu thuẫn. Chọn theo mục 8 vì đó là chỗ đặc tả thông báo, và vì `NotificationType` không có giá trị nào cho việc này — thêm thì phải viết một migration chỉ để đổi enum. Mentor vẫn biết buổi đã xong qua N-06, còn nội dung đánh giá thì đọc ở trang chi tiết buổi hẹn |
 | 16/08/2026 | 1.7 | **Mục 5.2 làm rõ ánh xạ 4 tab theo từng vai.** Bản 1.0 chỉ ghi tab "Chờ đánh giá" là "chỉ hiện với Mentee", nên khi lập trình M-11 thì tab đó rỗng vô nghĩa với Mentor. Nay tab thứ ba đổi ý nghĩa theo vai: Mentee thấy buổi chờ đánh giá, Mentor thấy buổi đã qua giờ mà chưa chốt kết quả — đúng là việc Mentor phải làm theo BR-52 và BR-54. Bảng viết lại thành hai cột để thấy rõ mỗi buổi hẹn luôn nằm ở đúng một tab với mỗi vai |

@@ -9,6 +9,7 @@ import { AvatarModule } from './avatar/avatar.module';
 import { JobsModule } from './jobs/jobs.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { MentorsModule } from './mentors/mentors.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { SessionsModule } from './sessions/sessions.module';
@@ -41,6 +42,7 @@ import { PrismaModule } from './prisma/prisma.module';
     AvatarModule,
     JobsModule,
     AdminModule,
+    NotificationsModule,
   ],
   controllers: [HealthController],
   providers: [
