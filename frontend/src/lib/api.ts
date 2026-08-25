@@ -622,6 +622,50 @@ export interface ApplicationList {
 }
 
 /** Lỗi từ API, đã lấy sẵn thông báo tiếng Việt do backend trả về */
+// --- Thông báo in-app (M-16, BR-75) ----------------------------------------
+
+/** Bảy mốc của BR-75. `RESCHEDULE_PROPOSED` đã cắt nhưng còn trong enum của DB */
+export type NotificationType =
+  | 'NEW_REQUEST'
+  | 'REQUEST_CONFIRMED'
+  | 'REQUEST_REJECTED'
+  | 'RESCHEDULE_PROPOSED'
+  | 'SESSION_CANCELLED'
+  | 'SESSION_COMPLETED'
+  | 'APPLICATION_REVIEWED';
+
+export interface AppNotification {
+  id: string;
+  type: NotificationType;
+  title: string;
+  body: string | null;
+  /** Đường dẫn nội bộ, bấm vào là tới đúng chỗ */
+  linkUrl: string | null;
+  isRead: boolean;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationList {
+  items: AppNotification[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  /** Số chưa đọc trên toàn hộp thư, không phụ thuộc bộ lọc hay trang */
+  unreadCount: number;
+}
+
+export interface MarkReadResult {
+  notification: AppNotification;
+  unreadCount: number;
+}
+
+export interface MarkAllReadResult {
+  markedCount: number;
+  unreadCount: number;
+}
+
 // --- Quản trị (M-15) -------------------------------------------------------
 
 export type UserRole = 'MENTEE' | 'MENTOR' | 'ADMIN';
@@ -1157,6 +1201,21 @@ export const api = {
       method: 'POST',
       body: { reason },
     }),
+
+  // --- Thông báo in-app (UC-32) -------------------------------------------
+
+  notifications: (params: { page?: number; unreadOnly?: boolean }) =>
+    request<NotificationList>(`/me/notifications${buildQuery(params)}`),
+
+  /** Lượt gọi nhẹ cho chuông ở đầu trang, khỏi tải cả danh sách */
+  unreadNotificationCount: () =>
+    request<{ unreadCount: number }>('/me/notifications/unread-count'),
+
+  markNotificationRead: (id: string) =>
+    request<MarkReadResult>(`/me/notifications/${id}/read`, { method: 'POST' }),
+
+  markAllNotificationsRead: () =>
+    request<MarkAllReadResult>('/me/notifications/read-all', { method: 'POST' }),
 
   // --- Quản trị · Người dùng (A-02) ---------------------------------------
 

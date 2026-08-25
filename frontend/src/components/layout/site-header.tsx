@@ -17,6 +17,7 @@ import {
 import { useState, type ComponentType, type ReactNode } from 'react';
 import type { ApiUser } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
+import { NotificationBell } from '@/features/notifications/notification-bell';
 import { cn } from '@/lib/utils';
 import { Avatar } from '@/components/ui/avatar';
 import { ButtonLink } from '@/components/ui/button';
@@ -133,7 +134,11 @@ export function SiteHeader() {
               aria-label="Đang tải"
             />
           ) : user ? (
-            <div className="relative">
+            <>
+              {/* Chuông thông báo (M-16, BR-77) — chỉ hiện khi đã đăng nhập */}
+              <NotificationBell />
+
+              <div className="relative">
               <button
                 onClick={() => setMenuOpen((v) => !v)}
                 className="flex items-center gap-2 rounded-lg py-1.5 pr-2 pl-1.5 text-sm hover:bg-white/10"
@@ -233,7 +238,8 @@ export function SiteHeader() {
                   </button>
                 </div>
               )}
-            </div>
+              </div>
+            </>
           ) : (
             <>
               <ButtonLink
