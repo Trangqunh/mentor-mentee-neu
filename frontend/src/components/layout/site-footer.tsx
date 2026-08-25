@@ -1,13 +1,22 @@
 import Link from 'next/link';
 import { GraduationCap } from 'lucide-react';
 
+/**
+ * Chỉ liệt kê những trang thật sự có.
+ *
+ * Bản trước có thêm cột "Thông tin" với ba liên kết `/about`, `/terms`,
+ * `/privacy` — cả ba đều dẫn tới trang không tồn tại. Đã bỏ thay vì viết ba trang
+ * thủ tục: đây là đề tài khóa luận phi lợi nhuận, không có điều khoản thương mại
+ * nào để nêu, viết ra chỉ để lấp liên kết thì thành nội dung rỗng.
+ */
 const COLUMNS = [
   {
     title: 'Dành cho Mentee',
     links: [
       { href: '/mentors', label: 'Tìm Mentor' },
-      { href: '/how-it-works', label: 'Cách hoạt động' },
+      { href: '/#cach-hoat-dong', label: 'Cách hoạt động' },
       { href: '/me/sessions', label: 'Lịch hẹn của tôi' },
+      { href: '/me/notifications', label: 'Thông báo' },
     ],
   },
   {
@@ -18,21 +27,13 @@ const COLUMNS = [
       { href: '/mentor/availability', label: 'Thiết lập lịch nhận hẹn' },
     ],
   },
-  {
-    title: 'Thông tin',
-    links: [
-      { href: '/about', label: 'Về nền tảng' },
-      { href: '/terms', label: 'Điều khoản sử dụng' },
-      { href: '/privacy', label: 'Quyền riêng tư' },
-    ],
-  },
 ];
 
 export function SiteFooter() {
   return (
     <footer className="mt-auto border-t border-gray-200 bg-gray-50">
       <div className="mx-auto max-w-6xl px-4 py-12">
-        <div className="grid gap-10 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
+        <div className="grid gap-10 md:grid-cols-[1.6fr_1fr_1fr]">
           <div>
             <div className="flex items-center gap-2.5">
               <span className="grid size-9 place-items-center rounded-lg bg-neu-600 text-white">

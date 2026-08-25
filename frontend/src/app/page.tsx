@@ -41,22 +41,31 @@ const MENTOR_TYPES = [
   },
 ];
 
-/** Luồng đặt lịch — wizard 3 bước (M-09) */
+/**
+ * Luồng đặt lịch — wizard 3 bước (M-09).
+ *
+ * Mỗi bước kèm một dòng nêu thẳng con số quy định. Đây là chỗ duy nhất người dùng
+ * đọc được các mốc đó TRƯỚC khi bắt tay vào làm — các hộp thoại trong luồng đặt
+ * lịch và hủy lịch cũng nói, nhưng lúc đó đã muộn để cân nhắc.
+ */
 const STEPS = [
   {
     n: 1,
     title: 'Tìm Mentor phù hợp',
     desc: 'Lọc theo lĩnh vực, kỹ năng, chuyên ngành, loại mentor và điểm đánh giá.',
+    note: 'Mentor có từ 3 đánh giá trở lên mới hiện điểm trung bình.',
   },
   {
     n: 2,
     title: 'Chọn chủ đề và giờ hẹn',
     desc: 'Xem lịch trống thật của Mentor, chọn khung giờ và hình thức gặp.',
+    note: 'Đặt trước giờ hẹn ít nhất 12 giờ, xem lịch xa tối đa 4 tuần. Mentor có 72 giờ để phản hồi.',
   },
   {
     n: 3,
     title: 'Trao đổi và đánh giá',
     desc: 'Gặp trực tuyến hoặc tại trường, sau buổi hẹn thì đánh giá Mentor.',
+    note: 'Cần hủy thì báo trước 24 giờ. Đánh giá được gửi trong 14 ngày sau buổi hẹn.',
   },
 ];
 
@@ -174,8 +183,11 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ================= Cách hoạt động ================= */}
-      <section className="mx-auto max-w-6xl px-4 py-16">
+      {/* ================= Cách hoạt động =================
+          Mục điều hướng "Cách hoạt động" ở đầu trang và ở chân trang đều neo vào
+          đây. Cố ý không làm một trang riêng: nội dung sẽ trùng với mục này, mà
+          hai chỗ nói cùng một chuyện thì sớm muộn lệch nhau. */}
+      <section id="cach-hoat-dong" className="mx-auto max-w-6xl px-4 py-16">
         <h2 className="text-center text-2xl font-bold text-gray-900 md:text-3xl">
           Ba bước để có buổi mentoring
         </h2>
@@ -194,6 +206,9 @@ export default function HomePage() {
                 <h3 className="mt-4 font-semibold text-gray-900">{step.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-gray-600">
                   {step.desc}
+                </p>
+                <p className="mt-3 border-t border-gray-100 pt-3 text-xs leading-relaxed text-gray-500">
+                  {step.note}
                 </p>
               </Card>
             </li>

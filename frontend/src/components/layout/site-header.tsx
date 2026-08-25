@@ -22,9 +22,14 @@ import { cn } from '@/lib/utils';
 import { Avatar } from '@/components/ui/avatar';
 import { ButtonLink } from '@/components/ui/button';
 
+/**
+ * "Cách hoạt động" neo vào mục ở trang chủ thay vì có trang riêng — xem ghi chú
+ * ở `app/page.tsx`. Vì vậy nó không bao giờ được tô sáng là mục đang xem, và điều
+ * đó đúng: người dùng vẫn đang ở trang chủ.
+ */
 const NAV = [
   { href: '/mentors', label: 'Tìm Mentor' },
-  { href: '/how-it-works', label: 'Cách hoạt động' },
+  { href: '/#cach-hoat-dong', label: 'Cách hoạt động' },
   { href: '/become-mentor', label: 'Trở thành Mentor' },
 ];
 
