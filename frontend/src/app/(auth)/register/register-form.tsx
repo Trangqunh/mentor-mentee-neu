@@ -33,9 +33,6 @@ const schema = z
       .regex(/[A-Za-z]/, 'Mật khẩu phải có chữ')
       .regex(/\d/, 'Mật khẩu phải có số'),
     confirmPassword: z.string().min(1, 'Vui lòng nhập lại mật khẩu'),
-    acceptTerms: z.literal(true, {
-      message: 'Bạn cần đồng ý với điều khoản sử dụng',
-    }),
   })
   .refine((v) => v.password === v.confirmPassword, {
     path: ['confirmPassword'],
@@ -158,28 +155,6 @@ export function RegisterForm() {
             />
           )}
         </Field>
-
-        <div>
-          <label className="flex items-start gap-2.5 text-sm text-gray-700">
-            <input
-              type="checkbox"
-              className="mt-0.5 size-4 rounded border-gray-300 text-neu-600"
-              {...register('acceptTerms')}
-            />
-            <span>
-              Tôi đồng ý với{' '}
-              <Link href="/terms" className="text-neu-600 hover:underline">
-                điều khoản sử dụng
-              </Link>{' '}
-              của nền tảng
-            </span>
-          </label>
-          {errors.acceptTerms && (
-            <p role="alert" className="mt-1.5 text-xs text-red-600">
-              {errors.acceptTerms.message}
-            </p>
-          )}
-        </div>
 
         <Button type="submit" fullWidth size="lg" disabled={isSubmitting}>
           {isSubmitting ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'}

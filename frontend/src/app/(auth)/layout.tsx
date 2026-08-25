@@ -21,7 +21,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </span>
 
         <h2 className="mt-6 text-2xl font-bold text-white">
-          Mô hình hai chiều
+          Học từ người đi trước, dẫn đường cho người đi sau
         </h2>
         <p className="mt-3 max-w-sm leading-relaxed text-neu-100">
           Hôm nay bạn là Mentee được anh chị khóa trên hỗ trợ. Mai này, khi đã có
