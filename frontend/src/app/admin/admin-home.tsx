@@ -14,24 +14,30 @@ import { Badge, Card } from '@/components/ui/card';
 import { useAuth } from '@/features/auth/auth-context';
 
 /**
- * 6 màn hình quản trị theo mục 3.6 của docs/01-pham-vi-du-an.md.
+ * Sáu màn hình quản trị theo mục 3.6 của docs/01-pham-vi-du-an.md.
  *
- * Màn hình nào đã làm thì có `href` và bấm vào được; còn lại hiện mốc dự kiến.
+ * Cả sáu đã làm xong, nên mọi thẻ đều bấm vào được. Thứ tự xếp theo mức độ dùng
+ * thường xuyên: đơn đăng ký cần xét hằng ngày, còn danh mục thì thỉnh thoảng.
  */
 const SCREENS: {
   code: string;
   icon: typeof Users;
   title: string;
   desc: string;
-  planned: string;
-  href?: string;
+  href: string;
 }[] = [
+  {
+    code: 'A-04',
+    icon: FileCheck2,
+    title: 'Duyệt đơn đăng ký Mentor',
+    desc: 'Xem bản chụp hồ sơ tại thời điểm gửi đơn, duyệt hoặc từ chối',
+    href: '/admin/applications',
+  },
   {
     code: 'A-02',
     icon: Users,
     title: 'Quản lý người dùng',
     desc: 'Tìm kiếm, khóa và mở khóa tài khoản, gửi link đặt lại mật khẩu',
-    planned: 'Tuần 3, ngày 4',
     href: '/admin/users',
   },
   {
@@ -39,40 +45,28 @@ const SCREENS: {
     icon: UsersRound,
     title: 'Quản lý Mentor',
     desc: 'Tạm ngưng, kích hoạt lại, thu hồi vai trò Mentor',
-    planned: 'Tuần 3, ngày 4',
     href: '/admin/mentors',
-  },
-  {
-    code: 'A-07',
-    icon: FolderCog,
-    title: 'Quản lý danh mục',
-    desc: 'Thêm, sửa, ngưng dùng lĩnh vực, kỹ năng, chuyên ngành',
-    planned: 'Tuần 3, ngày 4',
-    href: '/admin/catalog',
-  },
-  {
-    code: 'A-04',
-    icon: FileCheck2,
-    title: 'Duyệt đơn đăng ký Mentor',
-    desc: 'Xem bản chụp hồ sơ tại thời điểm gửi đơn, duyệt hoặc từ chối',
-    planned: 'Tuần 3, ngày 5',
-    href: '/admin/applications',
-  },
-  {
-    code: 'A-05',
-    icon: MessageSquareWarning,
-    title: 'Quản lý đánh giá',
-    desc: 'Ẩn đánh giá không phù hợp, không xóa cứng',
-    planned: 'Tuần 3, ngày 5',
-    href: '/admin/reviews',
   },
   {
     code: 'A-06',
     icon: ShieldAlert,
     title: 'Theo dõi buổi mentoring',
     desc: 'Xem toàn bộ buổi hẹn, hủy khi có vi phạm',
-    planned: 'Tuần 3, ngày 5',
     href: '/admin/sessions',
+  },
+  {
+    code: 'A-05',
+    icon: MessageSquareWarning,
+    title: 'Quản lý đánh giá',
+    desc: 'Ẩn đánh giá không phù hợp, không xóa cứng',
+    href: '/admin/reviews',
+  },
+  {
+    code: 'A-07',
+    icon: FolderCog,
+    title: 'Quản lý danh mục',
+    desc: 'Thêm, sửa, ngưng dùng lĩnh vực, kỹ năng, chuyên ngành',
+    href: '/admin/catalog',
   },
 ];
 
@@ -114,20 +108,21 @@ export function AdminHome() {
               <span className="grid size-10 place-items-center rounded-lg bg-neu-50 text-neu-700">
                 <s.icon className="size-5" aria-hidden />
               </span>
-              <Badge tone={s.href ? 'green' : 'neutral'}>{s.code}</Badge>
+              <Badge tone="green">{s.code}</Badge>
             </div>
             <h2 className="mt-3.5 font-semibold text-gray-900">{s.title}</h2>
             <p className="mt-1.5 text-sm leading-relaxed text-gray-600">
               {s.desc}
             </p>
 
-            {s.href ? (
-              <ButtonLink href={s.href} size="sm" variant="outline" className="mt-3.5">
-                Mở màn hình
-              </ButtonLink>
-            ) : (
-              <p className="mt-3 text-xs text-gray-500">Dự kiến: {s.planned}</p>
-            )}
+            <ButtonLink
+              href={s.href}
+              size="sm"
+              variant="outline"
+              className="mt-3.5"
+            >
+              Mở màn hình
+            </ButtonLink>
           </Card>
         ))}
       </div>

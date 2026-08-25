@@ -14,8 +14,8 @@ const COLUMNS = [
     title: 'Dành cho Mentor',
     links: [
       { href: '/become-mentor', label: 'Đăng ký làm Mentor' },
-      { href: '/mentor/availability', label: 'Thiết lập lịch rảnh' },
-      { href: '/mentor/sessions', label: 'Quản lý lịch hẹn' },
+      { href: '/mentor/profile', label: 'Hồ sơ Mentor' },
+      { href: '/mentor/availability', label: 'Thiết lập lịch nhận hẹn' },
     ],
   },
   {
