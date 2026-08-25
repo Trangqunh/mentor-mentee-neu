@@ -6,10 +6,17 @@ const validEnv = {
   DATABASE_URL: 'postgresql://u:p@host/db?sslmode=require',
   DIRECT_URL: 'postgresql://u:p@host/db?sslmode=require',
   JWT_ACCESS_SECRET: SECRET,
-  JWT_REFRESH_SECRET: SECRET,
 };
 
 describe('validateEnv', () => {
+  it('bỏ qua biến môi trường không được khai trong schema', () => {
+    // Ghim lại việc bỏ `JWT_REFRESH_SECRET`: refresh token là chuỗi ngẫu nhiên
+    // chứ không phải JWT nên không có gì để ký. Một tệp .env cũ còn sót biến này
+    // vẫn phải khởi động được, chỉ là giá trị đó bị bỏ qua.
+    const env = validateEnv({ ...validEnv, JWT_REFRESH_SECRET: SECRET });
+    expect(env).not.toHaveProperty('JWT_REFRESH_SECRET');
+  });
+
   it('chấp nhận cấu hình tối thiểu và điền giá trị mặc định', () => {
     const env = validateEnv(validEnv);
 

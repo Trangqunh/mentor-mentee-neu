@@ -20,13 +20,15 @@ const envSchema = z.object({
   DIRECT_URL: z.string().min(1, 'Thiếu DIRECT_URL — xem backend/.env.example'),
 
   // Xác thực (BR-08)
+  //
+  // CHỈ access token là JWT nên chỉ nó cần khóa ký. Refresh token là chuỗi ngẫu
+  // nhiên 48 byte, database chỉ lưu bản băm SHA-256 của nó — xem `TokenService`.
+  // Chuỗi ngẫu nhiên không có gì để ký, nên không có `JWT_REFRESH_SECRET`.
   JWT_ACCESS_SECRET: z
     .string()
     .min(32, 'JWT_ACCESS_SECRET phải dài từ 32 ký tự'),
   JWT_ACCESS_TTL: z.string().default('15m'),
-  JWT_REFRESH_SECRET: z
-    .string()
-    .min(32, 'JWT_REFRESH_SECRET phải dài từ 32 ký tự'),
+  /** Hạn của refresh token, mặc định 7 ngày theo BR-08 */
   JWT_REFRESH_TTL: z.string().default('7d'),
 
   // Email (BR-76). Để trống thì hệ thống in link ra terminal thay vì gửi mail.
@@ -35,11 +37,6 @@ const envSchema = z.object({
   MAIL_USER: z.string().optional(),
   MAIL_PASSWORD: z.string().optional(),
   MAIL_FROM: z.string().default('NEU Mentor <no-reply@neu-mentor.local>'),
-
-  // Cloudinary — chưa dùng ở tuần 1
-  CLOUDINARY_CLOUD_NAME: z.string().optional(),
-  CLOUDINARY_API_KEY: z.string().optional(),
-  CLOUDINARY_API_SECRET: z.string().optional(),
 
   // Seed
   SEED_ADMIN_EMAIL: z.string().optional(),
