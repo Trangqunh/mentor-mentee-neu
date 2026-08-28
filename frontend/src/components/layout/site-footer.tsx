@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { GraduationCap } from 'lucide-react';
+import { BrandLogo } from './brand-logo';
 
 /**
  * Chỉ liệt kê những trang thật sự có.
@@ -36,9 +36,8 @@ export function SiteFooter() {
         <div className="grid gap-10 md:grid-cols-[1.6fr_1fr_1fr]">
           <div>
             <div className="flex items-center gap-2.5">
-              <span className="grid size-9 place-items-center rounded-lg bg-neu-600 text-white">
-                <GraduationCap className="size-5" aria-hidden />
-              </span>
+              {/* Chân trang nền sáng nên không cần đĩa trắng phía sau */}
+              <BrandLogo size={40} />
               <span className="text-[15px] font-bold text-neu-800">
                 NEU Mentor
               </span>

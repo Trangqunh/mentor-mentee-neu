@@ -7,6 +7,7 @@ import {
   UserRoundCheck,
   Users,
 } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { ButtonLink } from '@/components/ui/button';
 import { Badge, Card } from '@/components/ui/card';
@@ -87,13 +88,14 @@ export default function HomePage() {
   return (
     <>
       {/* ================= Phần mở đầu =================
-          Một cột chữ trên nền xanh, toàn bộ chữ cùng màu trắng. Trước đây có
-          thêm một thẻ Mentor minh họa ở cột phải, nhưng dữ liệu trong đó là bịa
-          — tên, điểm 4.9, 43 đánh giá, ba khung giờ trống. Người xem dễ tưởng là
-          Mentor thật rồi bấm vào không được. Chỗ đó để dành cho ảnh của trường. */}
+          Toàn bộ chữ cùng một màu trắng, không dùng màu vàng để nhấn.
+
+          Cột phải trước đây là một thẻ Mentor minh họa với dữ liệu bịa — tên,
+          điểm 4.9, 43 đánh giá, ba khung giờ trống. Người xem dễ tưởng là Mentor
+          thật rồi bấm vào không được. Nay thay bằng ảnh thật của trường. */}
       <section className="bg-gradient-to-b from-neu-800 to-neu-700 text-white">
-        <div className="mx-auto max-w-6xl px-4 py-16 md:py-24">
-          <div className="max-w-2xl">
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 md:grid-cols-2 md:py-24">
+          <div>
             <Badge className="bg-white/15 text-white">
               Đại học Kinh tế Quốc dân
             </Badge>
@@ -130,6 +132,21 @@ export default function HomePage() {
             <p className="mt-6 text-sm text-neu-100">
               Hôm nay bạn là Mentee. Mai này bạn có thể là Mentor.
             </p>
+          </div>
+
+          {/* Ảnh sảnh tròn nhà A2. Ẩn trên điện thoại: ở đó ảnh phải thu rất nhỏ
+              mới vừa màn hình, mà thu nhỏ thì không còn nhìn ra gì, chỉ tốn thêm
+              một lượt tải. `priority` vì ảnh nằm ngay đầu trang, để nó không bị
+              tải trễ rồi nhảy vào sau. */}
+          <div className="relative hidden aspect-[4/3] overflow-hidden rounded-2xl shadow-xl ring-1 ring-white/15 md:block">
+            <Image
+              src="/anh-truong.jpg"
+              alt="Sảnh tròn nhà A2, Đại học Kinh tế Quốc dân"
+              fill
+              priority
+              sizes="(min-width: 768px) 50vw, 100vw"
+              className="object-cover"
+            />
           </div>
         </div>
       </section>

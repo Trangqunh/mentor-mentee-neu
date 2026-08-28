@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { GraduationCap } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { BrandLogo } from '@/components/layout/brand-logo';
 
 /**
  * Khung chung cho các trang xác thực: đăng nhập, đăng ký, quên mật khẩu…
@@ -16,9 +16,8 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
 
       {/* Cột giới thiệu — ẩn trên điện thoại để không chiếm chỗ */}
       <aside className="hidden bg-gradient-to-br from-neu-800 to-neu-600 lg:flex lg:flex-col lg:justify-center lg:px-14">
-        <span className="grid size-12 place-items-center rounded-xl bg-white/15 text-white">
-          <GraduationCap className="size-6" aria-hidden />
-        </span>
+        {/* Nền gradient xanh đậm nên con dấu cần đĩa trắng phía sau */}
+        <BrandLogo size={56} onWhite />
 
         <h2 className="mt-6 text-2xl font-bold text-white">
           Học từ người đi trước, dẫn đường cho người đi sau

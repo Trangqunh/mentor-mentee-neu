@@ -6,7 +6,6 @@ import {
   CalendarCheck,
   CalendarClock,
   ChevronDown,
-  GraduationCap,
   LogOut,
   Menu,
   ShieldCheck,
@@ -21,6 +20,7 @@ import { NotificationBell } from '@/features/notifications/notification-bell';
 import { cn } from '@/lib/utils';
 import { Avatar } from '@/components/ui/avatar';
 import { ButtonLink } from '@/components/ui/button';
+import { BrandLogo } from './brand-logo';
 
 /**
  * "Cách hoạt động" neo vào mục ở trang chủ thay vì có trang riêng — xem ghi chú
@@ -101,9 +101,8 @@ export function SiteHeader() {
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
         {/* Thương hiệu */}
         <Link href="/" className="flex items-center gap-2.5 shrink-0">
-          <span className="grid size-9 place-items-center rounded-lg bg-white/15">
-            <GraduationCap className="size-5" aria-hidden />
-          </span>
+          {/* Nền thanh điều hướng là xanh đậm nên con dấu cần đĩa trắng phía sau */}
+          <BrandLogo size={38} onWhite priority />
           <span className="leading-tight">
             <span className="block text-[15px] font-bold tracking-tight">
               NEU Mentor
