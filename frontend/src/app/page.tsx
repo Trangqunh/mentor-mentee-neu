@@ -88,14 +88,30 @@ export default function HomePage() {
   return (
     <>
       {/* ================= Phần mở đầu =================
-          Toàn bộ chữ cùng một màu trắng, không dùng màu vàng để nhấn.
+          Ảnh sảnh tròn nhà A2 trải hết chiều ngang làm nền, chữ trắng nằm trên.
+          Trước đây ảnh bị đóng khung ở cột phải, trông như dán vào chứ không phải
+          trang trí; và nền xanh phẳng phía sau lại trùng màu thanh điều hướng nên
+          hai vùng dính liền thành một khối.
 
-          Cột phải trước đây là một thẻ Mentor minh họa với dữ liệu bịa — tên,
-          điểm 4.9, 43 đánh giá, ba khung giờ trống. Người xem dễ tưởng là Mentor
-          thật rồi bấm vào không được. Nay thay bằng ảnh thật của trường. */}
-      <section className="bg-gradient-to-b from-neu-800 to-neu-700 text-white">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 md:grid-cols-2 md:py-24">
-          <div>
+          `alt` để rỗng có chủ đích: đây là ảnh trang trí, mọi thông tin nó mang
+          đã có trong phần chữ ngay bên cạnh. Đặt mô tả vào đây chỉ làm trình đọc
+          màn hình phải đọc thêm một câu không giúp gì. */}
+      <section className="relative isolate overflow-hidden text-white">
+        <Image
+          src="/anh-truong.jpg"
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          className="-z-20 object-cover object-center"
+        />
+
+        {/* Lớp phủ để chữ trắng đọc được trên ảnh sáng. Bên phải để mỏng hơn ở
+            màn hình rộng cho thấy ảnh, nhưng chỉ ở chỗ không có chữ nào. */}
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-neu-900/95 via-neu-900/85 to-neu-900/70 md:to-neu-900/40" />
+
+        <div className="mx-auto flex min-h-[30rem] max-w-6xl flex-col justify-center px-4 py-20 md:min-h-[34rem] md:py-28">
+          <div className="max-w-xl">
             <Badge className="bg-white/15 text-white">
               Đại học Kinh tế Quốc dân
             </Badge>
@@ -132,21 +148,6 @@ export default function HomePage() {
             <p className="mt-6 text-sm text-neu-100">
               Hôm nay bạn là Mentee. Mai này bạn có thể là Mentor.
             </p>
-          </div>
-
-          {/* Ảnh sảnh tròn nhà A2. Ẩn trên điện thoại: ở đó ảnh phải thu rất nhỏ
-              mới vừa màn hình, mà thu nhỏ thì không còn nhìn ra gì, chỉ tốn thêm
-              một lượt tải. `priority` vì ảnh nằm ngay đầu trang, để nó không bị
-              tải trễ rồi nhảy vào sau. */}
-          <div className="relative hidden aspect-[4/3] overflow-hidden rounded-2xl shadow-xl ring-1 ring-white/15 md:block">
-            <Image
-              src="/anh-truong.jpg"
-              alt="Sảnh tròn nhà A2, Đại học Kinh tế Quốc dân"
-              fill
-              priority
-              sizes="(min-width: 768px) 50vw, 100vw"
-              className="object-cover"
-            />
           </div>
         </div>
       </section>

@@ -96,8 +96,11 @@ export function SiteHeader() {
   const isMentor = user?.roles.includes('MENTOR') ?? false;
   const isAdmin = user?.roles.includes('ADMIN') ?? false;
 
+  // Viền dưới dùng màu trắng mờ chứ không phải một sắc xanh khác: trước đây viền
+  // là `neu-800/20` trên nền `neu-800` nên không nhìn thấy gì, thanh điều hướng
+  // và phần bên dưới dính liền thành một khối.
   return (
-    <header className="sticky top-0 z-40 border-b border-neu-800/20 bg-neu-800 text-white">
+    <header className="sticky top-0 z-40 border-b border-white/10 bg-neu-800 text-white shadow-sm">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
         {/* Thương hiệu */}
         <Link href="/" className="flex items-center gap-2.5 shrink-0">

@@ -6,17 +6,25 @@
    vàng chỉ dùng nhỏ giọt để nhấn.
    ========================================================================== */
 @theme {
-  /* Xanh NEU */
+  /* Xanh NEU.
+     Đầu tối của dải (700, 800, 900) đã được làm nhạt hơn bản đầu để trang bớt
+     nặng. Độ tương phản với chữ trắng lần lượt còn 6.92:1, 9.03:1 và 11.58:1 —
+     đều vượt mức AA của WCAG là 4.5:1.
+
+     KHÔNG làm nhạt neu-600 thêm: nó là màu nền của nút và liên kết, hiện ở
+     6.26:1 với chữ trắng. Nhạt tới mức neu-500 thì chỉ còn 4.05:1, tức là chữ
+     trắng trên nút sẽ trượt chuẩn AA. Đây là lý do neu-500 chỉ dùng cho viền và
+     chữ trên nền sáng, không bao giờ làm nền cho chữ trắng. */
   --color-neu-50: #eff6fd;
   --color-neu-100: #e0edfa;
   --color-neu-200: #bcd9f3;
   --color-neu-300: #8dbfea;
   --color-neu-400: #57a0dd;
-  --color-neu-500: #2f82cc;
+  --color-neu-500: #2f82cc; /* chỉ cho viền và chữ trên nền sáng */
   --color-neu-600: #1263a5; /* màu chính: nút, liên kết */
-  --color-neu-700: #10528b;
-  --color-neu-800: #0b3d7b; /* thanh điều hướng, chân trang */
-  --color-neu-900: #0a2f5c;
+  --color-neu-700: #125c9c;
+  --color-neu-800: #0e4a83; /* thanh điều hướng */
+  --color-neu-900: #0c3a66; /* lớp phủ trên ảnh nền */
 
   /* Vàng nhấn — ngôi sao đánh giá, nhãn "Mới" */
   --color-accent-50: #fff9e8;
