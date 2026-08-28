@@ -4,7 +4,6 @@ import {
   GraduationCap,
   Handshake,
   Search,
-  Star,
   UserRoundCheck,
   Users,
 } from 'lucide-react';
@@ -87,17 +86,20 @@ const FIELDS = [
 export default function HomePage() {
   return (
     <>
-      {/* ================= Phần mở đầu ================= */}
+      {/* ================= Phần mở đầu =================
+          Một cột chữ trên nền xanh, toàn bộ chữ cùng màu trắng. Trước đây có
+          thêm một thẻ Mentor minh họa ở cột phải, nhưng dữ liệu trong đó là bịa
+          — tên, điểm 4.9, 43 đánh giá, ba khung giờ trống. Người xem dễ tưởng là
+          Mentor thật rồi bấm vào không được. Chỗ đó để dành cho ảnh của trường. */}
       <section className="bg-gradient-to-b from-neu-800 to-neu-700 text-white">
-        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 md:grid-cols-2 md:items-center md:py-24">
-          <div>
-            <Badge tone="yellow" className="bg-accent-500/20 text-accent-100">
+        <div className="mx-auto max-w-6xl px-4 py-16 md:py-24">
+          <div className="max-w-2xl">
+            <Badge className="bg-white/15 text-white">
               Đại học Kinh tế Quốc dân
             </Badge>
 
             <h1 className="mt-4 text-3xl leading-tight font-bold tracking-tight md:text-[42px]">
-              Tìm người đồng hành cho
-              <span className="text-accent-400"> chặng đường phía trước</span>
+              Tìm người đồng hành cho chặng đường phía trước
             </h1>
 
             <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-neu-100 md:text-base">
@@ -125,60 +127,9 @@ export default function HomePage() {
               </ButtonLink>
             </div>
 
-            <p className="mt-6 text-sm text-neu-200">
+            <p className="mt-6 text-sm text-neu-100">
               Hôm nay bạn là Mentee. Mai này bạn có thể là Mentor.
             </p>
-          </div>
-
-          {/* Thẻ mentor minh họa */}
-          <div className="relative hidden md:block">
-            <div className="absolute -top-6 -left-6 size-32 rounded-full bg-accent-500/20 blur-2xl" />
-            <Card className="relative p-6">
-              <div className="flex items-start gap-4">
-                <div className="grid size-14 shrink-0 place-items-center rounded-full bg-neu-100 text-lg font-bold text-neu-700">
-                  NA
-                </div>
-                <div className="min-w-0">
-                  <p className="font-semibold text-gray-900">Nguyễn Văn A</p>
-                  <p className="text-sm text-gray-600">
-                    Business Analyst tại VPBank
-                  </p>
-                  <div className="mt-1.5 flex items-center gap-1.5">
-                    <Star
-                      className="size-4 fill-accent-500 text-accent-500"
-                      aria-hidden
-                    />
-                    <span className="text-sm font-medium text-gray-900">4.9</span>
-                    <span className="text-sm text-gray-500">· 43 đánh giá</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 flex flex-wrap gap-1.5">
-                <Badge tone="blue">Cựu sinh viên</Badge>
-                <Badge>Business Analyst</Badge>
-                <Badge>SQL</Badge>
-              </div>
-
-              <div className="mt-5 space-y-2 border-t border-gray-100 pt-4">
-                <p className="text-xs font-semibold tracking-wide text-gray-500 uppercase">
-                  Lịch trống gần nhất
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {['Thứ 3 · 19:00', 'Thứ 3 · 20:00', 'Thứ 5 · 19:00'].map((s) => (
-                    <span
-                      key={s}
-                      className="rounded-lg border border-neu-200 bg-neu-50 px-2.5 py-1.5 text-xs font-medium text-neu-700"
-                    >
-                      {s}
-                    </span>
-                  ))}
-                </div>
-                <p className="pt-1 text-xs text-gray-500">
-                  Buổi 45 phút · Trực tuyến hoặc gặp tại trường
-                </p>
-              </div>
-            </Card>
           </div>
         </div>
       </section>
