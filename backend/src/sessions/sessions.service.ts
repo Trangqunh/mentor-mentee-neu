@@ -10,6 +10,7 @@ import type { Prisma } from '../generated/prisma/client';
 import type { SessionStatus } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
 import {
+  REASON_MIN,
   SESSIONS_PAGE_SIZE,
   SessionTab,
   SessionViewRole,
@@ -26,7 +27,6 @@ import {
 import { canEditReview } from '../reviews/review-rules';
 import { MY_REVIEW_SELECT } from '../reviews/reviews.service';
 import {
-  CANCEL_NOTICE_HOURS,
   RESPOND_CUTOFF_HOURS,
   RESPOND_WITHIN_HOURS,
   REVIEW_WINDOW_DAYS,
@@ -35,7 +35,9 @@ import {
   canCancel,
   canComplete,
   canMarkNoShow,
+  cancelKind,
   formatVnDateTime,
+  reasonMinFor,
   respondDeadline,
 } from './session-rules';
 
@@ -347,18 +349,33 @@ export class SessionsService {
   // =========================================================================
 
   /**
-   * BR-48, BR-49, BR-50 · Hủy buổi hẹn.
+   * BR-48, BR-48b, BR-49, BR-50 · Hủy buổi hẹn.
+   *
+   * Có HAI loại hủy, phân biệt bằng {@link cancelKind}:
+   *
+   *   - Hủy sớm (còn ≥ 24 giờ): chuyện bình thường của việc sắp xếp lịch. Lý do
+   *     tối thiểu 10 ký tự, không ghi nhận gì thêm.
+   *   - Hủy muộn (còn dưới 24 giờ): vẫn cho hủy, nhưng lý do tối thiểu 30 ký
+   *     tự, thông báo gửi bên kia nói rõ là hủy sát giờ, và cờ `isLateCancel`
+   *     được bật để màn hình quản trị A-02 đếm theo BR-51.
+   *
+   * Lý do cho hủy muộn tồn tại nằm ở {@link cancelKind}. Tóm lại: chặn hủy
+   * không giữ được buổi hẹn, chỉ giữ lại sự im lặng.
    *
    * Về BR-50 "khung giờ được trả về trống ngay": không phải làm gì thêm. Thuật
    * toán chia slot chỉ coi buổi ở trạng thái PENDING hoặc CONFIRMED là đã chiếm
    * giờ, nên đổi trạng thái sang CANCELLED là khung giờ tự trống. Ràng buộc
    * EXCLUDE trong database cũng có cùng điều kiện nên người khác đặt được ngay.
    *
-   * Về BR-51 "đếm số lần hủy trong 30 ngày, đạt 3 lần thì cảnh báo": ở đây
-   * không cần ghi thêm gì. `cancelled_by_user_id` và `cancelled_at` đã lưu đủ
-   * để đếm bất cứ lúc nào, nên cảnh báo là một câu truy vấn ở màn hình quản trị
-   * A-02 (M-15), không phải một bộ đếm phải duy trì song song. Bộ đếm riêng chỉ
-   * thêm chỗ để sai lệch.
+   * Lưu ý với hủy muộn: BR-28 chặn đặt mới dưới 12 giờ, nên khung giờ vừa trả
+   * về trống trên thực tế thường không ai đặt kịp. Đó là lý do hủy muộn đáng bị
+   * ghi nhận — nó làm mất hẳn một buổi của bên còn lại.
+   *
+   * Về BR-51 "đếm số lần hủy muộn trong 30 ngày, đạt 3 lần thì cảnh báo":
+   * `cancelled_by_user_id`, `cancelled_at` và `is_late_cancel` đã lưu đủ để đếm
+   * bất cứ lúc nào, nên cảnh báo là một câu truy vấn ở màn hình quản trị A-02
+   * (M-15), không phải một bộ đếm phải duy trì song song. Bộ đếm riêng chỉ thêm
+   * chỗ để sai lệch.
    */
   async cancel(
     userId: string,
@@ -371,9 +388,23 @@ export class SessionsService {
     const isMentor = session.mentorId === userId;
     const now = new Date();
 
-    if (!canCancel(session.status, session.startAt, now)) {
-      throw this.explainCannotCancel(session.status, session.startAt, now);
+    const kind = cancelKind(session.status, session.startAt, isMentor, now);
+    if (kind === null) {
+      throw this.explainCannotCancel(session.status, isMentor);
     }
+
+    // BR-48b · Ngưỡng độ dài lý do phụ thuộc thời điểm hủy, nên không kiểm được
+    // bằng decorator ở DTO — DTO không biết giờ hẹn là lúc nào
+    const reasonMin = reasonMinFor(kind, REASON_MIN);
+    if (dto.reason.length < reasonMin) {
+      throw new BadRequestException(
+        `Hủy sát giờ cần lý do ít nhất ${reasonMin} ký tự. ` +
+          `Bên còn lại đã dành thời gian cho buổi này và gần như không còn cơ ` +
+          `hội sắp xếp việc khác, nên họ xứng đáng biết rõ chuyện gì đã xảy ra.`,
+      );
+    }
+
+    const isLate = kind === 'LATE';
 
     const updated = await this.prisma.$transaction(async (tx) => {
       // Điều kiện trạng thái nằm trong câu ghi: hai bên cùng bấm hủy gần như
@@ -387,6 +418,7 @@ export class SessionsService {
           cancelledByUserId: userId,
           cancelledByRole: isMentor ? 'MENTOR' : 'MENTEE',
           cancelReason: dto.reason,
+          isLateCancel: isLate,
         },
       });
 
@@ -401,16 +433,22 @@ export class SessionsService {
         ? session.mentor.fullName
         : session.mentee.fullName;
 
+      // Hủy sát giờ thì tiêu đề nói thẳng ra. Người nhận cần nhận ra ngay mức
+      // độ gấp từ danh sách thông báo, không phải mở ra đọc mới biết là buổi
+      // tối nay vừa bị bỏ.
       await tx.notification.create({
         data: {
           userId: isMentor ? session.menteeId : session.mentorId,
           type: 'SESSION_CANCELLED',
-          title: 'Buổi mentoring đã bị hủy',
+          title: isLate
+            ? 'Buổi mentoring đã bị hủy sát giờ'
+            : 'Buổi mentoring đã bị hủy',
           body:
-            `${actorName} đã hủy buổi lúc ${formatVnDateTime(session.startAt)}. ` +
-            `Lý do: ${dto.reason}`,
+            `${actorName} đã hủy buổi lúc ${formatVnDateTime(session.startAt)}` +
+            (isLate ? ', khi còn dưới 24 giờ trước giờ hẹn' : '') +
+            `. Lý do: ${dto.reason}`,
           linkUrl: `/me/sessions/${id}`,
-          payload: { sessionId: id },
+          payload: { sessionId: id, isLateCancel: isLate },
         },
       });
 
@@ -665,11 +703,16 @@ export class SessionsService {
     return session;
   }
 
-  /** Câu trả lời cho các ngoại lệ E1, E2, E4 của UC-22 */
+  /**
+   * Câu trả lời cho các ngoại lệ E1, E2 của UC-22.
+   *
+   * Từ bản 1.11 chỉ còn HAI lý do không hủy được, và không lý do nào liên quan
+   * tới mốc 24 giờ nữa: hoặc buổi đã chốt xong, hoặc giờ hẹn đã trôi qua. Hủy
+   * trong vòng 24 giờ giờ đây là hủy muộn, vẫn đi qua được — xem {@link cancel}.
+   */
   private explainCannotCancel(
     status: SessionStatus,
-    startAt: Date,
-    now: Date,
+    isMentor: boolean,
   ): BadRequestException | ConflictException {
     if (status !== 'PENDING' && status !== 'CONFIRMED') {
       return new ConflictException(
@@ -677,16 +720,20 @@ export class SessionsService {
       );
     }
 
-    if (startAt.getTime() <= now.getTime()) {
+    // BR-44 · Mentor từ chối yêu cầu chưa xác nhận bằng "Không nhận", không
+    // phải bằng "Hủy". Chỉ đường sang đúng hành động thay vì báo suông.
+    if (status === 'PENDING' && isMentor) {
       return new BadRequestException(
-        'Giờ hẹn đã trôi qua nên không hủy được nữa.',
+        'Yêu cầu này bạn chưa xác nhận nên không có gì để hủy. Dùng "Không ' +
+          'nhận" kèm lý do để Mentee biết và đi tìm Mentor khác.',
       );
     }
 
-    // BR-48 · Còn dưới 24 giờ. Nói rõ vì sao thay vì chỉ báo "không được"
+    // Giờ hẹn đã bắt đầu. Chỉ đường sang việc đúng cần làm thay vì báo suông:
+    // từ lúc này việc còn lại là chốt kết quả buổi, không phải hủy nó.
     return new BadRequestException(
-      `Chỉ hủy được khi còn tối thiểu ${CANCEL_NOTICE_HOURS} giờ trước giờ hẹn, ` +
-        `để bên còn lại kịp sắp xếp lại. Bạn nhắn trực tiếp cho họ giúp mình nhé.`,
+      'Giờ hẹn đã trôi qua nên không hủy được nữa. Nếu buổi không diễn ra, ' +
+        'Mentor đánh dấu vắng mặt trong 48 giờ sau giờ kết thúc (BR-54).',
     );
   }
 
@@ -912,6 +959,7 @@ export class SessionsService {
       rejectReason: row.rejectReason,
       cancelReason: row.cancelReason,
       cancelledByRole: row.cancelledByRole,
+      isLateCancel: row.isLateCancel,
       autoConfirmed: row.autoConfirmed,
 
       respondBy:
@@ -941,7 +989,14 @@ export class SessionsService {
       // BR-57 · Mentee đánh giá được buổi đã hoàn thành mà chưa có đánh giá
       canReview: !asMentor && row.status === 'COMPLETED' && row.review === null,
 
-      canCancel: canCancel(row.status, row.startAt, now),
+      // Hai trường này luôn khớp nhau vì `canCancel` suy ra từ `cancelKind`.
+      // Giao diện dùng `cancelKind` khi cần biết hủy bây giờ nặng hay nhẹ.
+      //
+      // Truyền `asMentor` vì quyền hủy phụ thuộc vai: Mentor không hủy được
+      // yêu cầu còn PENDING, họ dùng "Không nhận" (BR-44). Nhờ tính ở đây mà
+      // giao diện tự ẩn nút Hủy, không cần biết quy tắc.
+      canCancel: canCancel(row.status, row.startAt, asMentor, now),
+      cancelKind: cancelKind(row.status, row.startAt, asMentor, now),
       canRespond: asMentor && row.status === 'PENDING',
       canComplete: canComplete(row.status, row.endAt, asMentor, now),
       canMarkNoShow: canMarkNoShow(row.status, row.endAt, asMentor, now),

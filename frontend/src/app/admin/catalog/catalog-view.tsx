@@ -127,7 +127,6 @@ export function AdminCatalogView() {
 
   return (
     <AdminShell
-      code="A-07"
       title="Quản lý danh mục"
       subtitle="Thêm, sửa, ngưng dùng lĩnh vực, kỹ năng và chuyên ngành."
       loading={loading}

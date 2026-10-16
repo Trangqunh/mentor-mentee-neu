@@ -11,12 +11,14 @@ import {
 } from 'class-validator';
 import { SessionMode, SessionStatus } from '../../generated/prisma/enums';
 import { MyReviewDto } from '../../reviews/dto/review.dto';
+import { LATE_CANCEL_REASON_MIN } from '../session-rules';
 
 /** BR-44, BR-49 · Lý do từ chối và lý do hủy đều phải nêu rõ */
 export const REASON_MIN = 10;
 export const REASON_MAX = 1000;
 
-export const SESSIONS_PAGE_SIZE = 10;
+/** BR-80 · Mọi danh sách trong hệ thống phân trang 20 bản ghi mỗi trang */
+export const SESSIONS_PAGE_SIZE = 20;
 
 /**
  * Vai trò người dùng đang xem trang. Một người có thể vừa là Mentee vừa là
@@ -124,7 +126,11 @@ export class RejectSessionDto {
 
 export class CancelSessionDto {
   @ApiProperty({
-    description: `Lý do hủy, tối thiểu ${REASON_MIN} ký tự (BR-49). Được gửi cho bên còn lại`,
+    description:
+      `Lý do hủy, tối thiểu ${REASON_MIN} ký tự với hủy sớm (BR-49) và ` +
+      `${LATE_CANCEL_REASON_MIN} ký tự với hủy muộn (BR-48b). Được gửi cho bên ` +
+      `còn lại. Ngưỡng cao hơn của hủy muộn được kiểm ở service, vì nó phụ ` +
+      `thuộc vào thời điểm hủy so với giờ hẹn — một thông tin mà DTO không có`,
     example: 'Mình có việc gia đình đột xuất, xin lỗi bạn.',
   })
   @Transform(({ value }: { value: unknown }) =>
@@ -243,6 +249,14 @@ export class SessionItemDto {
   cancelReason!: string | null;
 
   @ApiProperty({
+    description:
+      'BR-48b · Lượt hủy này có phải hủy muộn (trong vòng 24 giờ trước giờ ' +
+      'hẹn) không. Chỉ có ý nghĩa với buổi đã CANCELLED. Dùng để hiện nhãn ' +
+      '"Hủy sát giờ" và để đếm cảnh báo BR-51',
+  })
+  isLateCancel!: boolean;
+
+  @ApiProperty({
     nullable: true,
     enum: ['MENTEE', 'MENTOR', 'ADMIN', 'SYSTEM'],
     description:
@@ -282,10 +296,24 @@ export class SessionItemDto {
 
   @ApiProperty({
     description:
-      'Còn hủy được không: buổi đang chờ hoặc đã xác nhận và còn tối thiểu ' +
-      '24 giờ trước giờ hẹn (BR-48). Tính ở backend để hai bên thấy giống nhau',
+      'Còn hủy được không: buổi đang chờ hoặc đã xác nhận và giờ hẹn chưa trôi ' +
+      'qua (BR-48). Tính ở backend để hai bên thấy giống nhau. Luôn bằng ' +
+      '`cancelKind !== null`',
   })
   canCancel!: boolean;
+
+  @ApiProperty({
+    nullable: true,
+    enum: ['EARLY', 'LATE'],
+    description:
+      'Hủy ngay lúc này sẽ là hủy sớm hay hủy muộn (BR-48, BR-48b). ' +
+      '`EARLY` khi còn ≥ 24 giờ: hủy bình thường, lý do tối thiểu 10 ký tự. ' +
+      '`LATE` khi còn dưới 24 giờ: vẫn hủy được nhưng lý do tối thiểu 30 ký ' +
+      'tự, thông báo nói rõ là hủy sát giờ, và tính vào bộ đếm BR-51. ' +
+      '`null` khi không hủy được nữa. Giao diện dùng trường này để chọn đúng ' +
+      'hộp thoại thay vì tự so giờ',
+  })
+  cancelKind!: 'EARLY' | 'LATE' | null;
 
   @ApiProperty({
     description:

@@ -203,7 +203,15 @@ const get = async (path) => {
   check('kinh nghiem sap xep moi nhat truoc', d.experiences.every((e, i) => i === 0 || d.experiences[i - 1].startDate >= e.startDate));
   check('co chu de ho tro', d.topics?.length >= 1);
   check('co linh vuc va ky nang', d.fields?.length >= 1 && d.skills?.length >= 1);
-  check('co dieu kien dat lich: thoi luong', [30, 45, 60].includes(d.sessionDurationMinutes));
+  // BR-25 · Kiem theo QUY TAC (boi so 15, trong 30-120) chu khong theo mot danh
+  // sach ghi cung — Mentor duoc phep chon 7 muc, liet ke tay la se lac hau
+  check(
+    'co dieu kien dat lich: thoi luong',
+    d.sessionDurationMinutes >= 30 &&
+      d.sessionDurationMinutes <= 120 &&
+      d.sessionDurationMinutes % 15 === 0,
+    `${d.sessionDurationMinutes} phut`,
+  );
   check('co dieu kien dat lich: hinh thuc', ['ONLINE', 'OFFLINE', 'BOTH'].includes(d.acceptedMode));
   check('cho biet mentor da khai lich ranh chua', typeof d.hasAvailability === 'boolean');
   check('co phan bo so sao', typeof d.ratingBreakdown?.star5 === 'number');
@@ -232,7 +240,8 @@ const get = async (path) => {
   console.log('\nUC-13 Danh sach danh gia');
   r = await get(`/mentors/${target.id}/reviews`);
   check('doc duoc danh sach danh gia', r.status === 200);
-  check('10 danh gia moi trang', r.body.pageSize === 10);
+  // BR-80 · 20 ban ghi moi trang, giong moi danh sach khac trong he thong
+  check('20 danh gia moi trang (BR-80)', r.body.pageSize === 20);
   check('tong so khop voi ratingCount', r.body.total === target.ratingCount, `${r.body.total} vs ${target.ratingCount}`);
   check(
     'sap xep moi nhat truoc',

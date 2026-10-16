@@ -17,7 +17,7 @@ import {
   type SubmitApplicationDto,
 } from './dto/application.dto';
 import {
-  REAPPLY_AFTER_DAYS,
+  REAPPLY_AFTER_HOURS,
   checkEligibility,
   missingRequirements,
   reapplyAt,
@@ -46,14 +46,29 @@ function stableStringify(value: unknown): string {
   return `{${entries.join(',')}}`;
 }
 
-/** Ngày tháng dạng người Việt đọc, dùng trong nội dung thông báo */
-const formatVnDate = (at: Date): string =>
-  new Intl.DateTimeFormat('vi-VN', {
+/**
+ * Mốc thời gian kèm giờ, dạng "17:30 ngày 17/10/2026".
+ *
+ * Mốc được nộp lại phải hiện cả GIỜ, không chỉ ngày. Từ bản 1.17 quy định là 24
+ * giờ chứ không phải 7 ngày, nên nếu chỉ hiện ngày thì người bị từ chối lúc
+ * 20:00 sẽ đọc thành "nộp lại từ ngày mai" rồi thử lúc 8 giờ sáng và bị chặn mà
+ * không hiểu vì sao. Ở mức 7 ngày thì sai số một ngày không ai để ý; ở mức 24
+ * giờ thì nó thành đúng một nửa quy định.
+ */
+const formatVnDateTime = (at: Date): string => {
+  const parts = new Intl.DateTimeFormat('vi-VN', {
     timeZone: 'Asia/Ho_Chi_Minh',
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
-  }).format(at);
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(at);
+
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${get('hour')}:${get('minute')} ngày ${get('day')}/${get('month')}/${get('year')}`;
+};
 
 /**
  * Đăng ký làm Mentor và Admin duyệt (M-14, UC-26 + UC-27).
@@ -268,7 +283,7 @@ export class ApplicationsService {
     return this.toDto(updated);
   }
 
-  /** BR-67 · Từ chối kèm lý do, và mốc được nộp lại sau 7 ngày */
+  /** BR-67 · Từ chối kèm lý do, và mốc được nộp lại sau 24 giờ */
   async reject(
     adminId: string,
     id: string,
@@ -310,8 +325,8 @@ export class ApplicationsService {
           type: 'APPLICATION_REVIEWED',
           title: 'Đơn đăng ký làm Mentor chưa được duyệt',
           body:
-            `Lý do: ${dto.reason} Bạn bổ sung hồ sơ rồi nộp lại từ ngày ` +
-            `${formatVnDate(reapply)} nhé.`,
+            `Lý do: ${dto.reason} Bạn bổ sung hồ sơ theo đúng góp ý rồi nộp ` +
+            `lại sau ${formatVnDateTime(reapply)} nhé.`,
           linkUrl: '/become-mentor',
           payload: { applicationId: id },
         },
@@ -388,7 +403,7 @@ export class ApplicationsService {
       };
     }
 
-    // BR-67 · Bị từ chối thì chờ 7 ngày
+    // BR-67 · Bị từ chối thì chờ REAPPLY_AFTER_HOURS giờ
     if (
       input.latest?.status === 'REJECTED' &&
       input.latest.canReapplyAt &&
@@ -398,8 +413,8 @@ export class ApplicationsService {
         kind: 'conflict',
         message:
           `Đơn trước của bạn chưa được duyệt. Theo quy định, bạn được nộp lại ` +
-          `từ ngày ${formatVnDate(input.latest.canReapplyAt)} — tức ` +
-          `${REAPPLY_AFTER_DAYS} ngày sau lần xét trước.`,
+          `sau ${formatVnDateTime(input.latest.canReapplyAt)} — tức ` +
+          `${REAPPLY_AFTER_HOURS} giờ sau lần xét trước.`,
       };
     }
 

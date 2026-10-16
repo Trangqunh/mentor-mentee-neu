@@ -87,3 +87,112 @@ export function describeLength(minutes: number): string {
   if (m === 0) return `${h} giờ`;
   return `${h} giờ ${m} phút`;
 }
+
+// ---------------------------------------------------------------------------
+// Cách một khung giờ được chia thành các buổi (BR-27)
+// ---------------------------------------------------------------------------
+
+/**
+ * BR-25 · Các mức thời lượng buổi hợp lệ: bội số của 15 phút, từ 30 đến 120.
+ *
+ * Lấy đúng quy tắc backend kiểm (`ALLOWED_DURATIONS` trong
+ * `availability/dto/availability.dto.ts`), nên giao diện không bao giờ mở ra
+ * một lựa chọn mà server sẽ từ chối.
+ */
+export const DURATION_MIN = 30;
+export const DURATION_MAX = 120;
+export const DURATION_STEP = 15;
+
+export const DURATION_OPTIONS: number[] = Array.from(
+  { length: (DURATION_MAX - DURATION_MIN) / DURATION_STEP + 1 },
+  (_, i) => DURATION_MIN + i * DURATION_STEP,
+);
+
+/**
+ * BR-26 · Thời gian nghỉ giữa hai buổi: bội số của 5 phút, 0–30.
+ *
+ * Mặc định 0 nghĩa là các buổi kề sát nhau. Lấy đúng quy tắc backend kiểm
+ * (`ALLOWED_BUFFERS`), nên giao diện không mở ra lựa chọn server sẽ từ chối.
+ */
+export const BUFFER_MIN = 0;
+export const BUFFER_MAX = 30;
+export const BUFFER_STEP = 5;
+
+export const BUFFER_OPTIONS: number[] = Array.from(
+  { length: (BUFFER_MAX - BUFFER_MIN) / BUFFER_STEP + 1 },
+  (_, i) => BUFFER_MIN + i * BUFFER_STEP,
+);
+
+/**
+ * BR-27 · Giờ bắt đầu của từng buổi sinh ra từ một khung giờ.
+ *
+ * Khung được cắt thành các ô không chồng lấn, mỗi ô dài đúng bằng thời lượng
+ * buổi, cách nhau đúng bằng khoảng nghỉ Mentor đã chọn (BR-26). Phần dư cuối
+ * khung không đủ một ô thì bỏ — xem {@link leftoverMinutes}.
+ *
+ * Đây là bản sao của vòng lặp trong `SlotService.getSlots` ở backend, dùng để
+ * hiện xem trước NGAY lúc Mentor đang nhập, trước khi gửi lên server. Backend
+ * vẫn là bên quyết định; phần này chỉ để Mentor không phải tự nhẩm trong đầu.
+ */
+export function slotStartMinutes(
+  startMinute: number,
+  endMinute: number,
+  durationMinutes: number,
+  bufferMinutes = 0,
+): number[] {
+  if (durationMinutes <= 0) return [];
+
+  const starts: number[] = [];
+  // Bước nhảy cộng khoảng nghỉ, nhưng điều kiện dừng thì không — buổi cuối
+  // không cần khoảng nghỉ theo sau vì không có buổi nào tiếp theo (BR-26)
+  for (
+    let t = startMinute;
+    t + durationMinutes <= endMinute;
+    t += durationMinutes + bufferMinutes
+  ) {
+    starts.push(t);
+  }
+  return starts;
+}
+
+/** BR-26, BR-27 · Số buổi sinh ra từ một khung giờ */
+export function slotsInWindow(
+  startMinute: number,
+  endMinute: number,
+  durationMinutes: number,
+  bufferMinutes = 0,
+): number {
+  return slotStartMinutes(
+    startMinute,
+    endMinute,
+    durationMinutes,
+    bufferMinutes,
+  ).length;
+}
+
+/**
+ * BR-27 · Số phút cuối khung bị bỏ vì không đủ cho một buổi nữa.
+ *
+ * Đây là chỗ hay gây bất ngờ nhất: khung 19:00–21:30 với buổi 60 phút sinh ra
+ * hai buổi và 30 phút cuối lặng lẽ biến mất. Tách thành hàm riêng để giao diện
+ * nói thẳng con số đó ra thay vì để Mentor tự phát hiện.
+ */
+export function leftoverMinutes(
+  startMinute: number,
+  endMinute: number,
+  durationMinutes: number,
+  bufferMinutes = 0,
+): number {
+  const starts = slotStartMinutes(
+    startMinute,
+    endMinute,
+    durationMinutes,
+    bufferMinutes,
+  );
+  if (starts.length === 0) return Math.max(0, endMinute - startMinute);
+
+  // Tính từ giờ kết thúc của buổi cuối, không dùng phép chia lấy dư — có khoảng
+  // nghỉ thì công thức chia dư không còn đúng
+  const lastEnd = starts[starts.length - 1] + durationMinutes;
+  return Math.max(0, endMinute - lastEnd);
+}

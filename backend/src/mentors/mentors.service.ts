@@ -29,7 +29,8 @@ import {
  */
 const MIN_REVIEWS_TO_SHOW_RATING = MIN_REVIEWS_TO_PUBLISH_RATING;
 
-const REVIEWS_PAGE_SIZE = 10;
+/** BR-80 · Mọi danh sách trong hệ thống phân trang 20 bản ghi mỗi trang */
+const REVIEWS_PAGE_SIZE = 20;
 
 const formatDate = (d: Date): string => d.toISOString().slice(0, 10);
 
@@ -71,11 +72,22 @@ export class MentorsService {
           acceptedMode: true,
           user: { select: { fullName: true, avatarUrl: true } },
           major: { select: { id: true, name: true } },
+          // Thẻ mentor chỉ hiện tối đa 3 lĩnh vực (M-06 bước 5) nên chỉ lấy 3.
+          // Cần orderBy để 3 lĩnh vực này ổn định giữa các lần gọi, nếu không
+          // Postgres trả về thứ tự tùy ý và thẻ sẽ "nhảy" nội dung.
           fields: {
             select: { field: { select: { id: true, name: true } } },
+            orderBy: [
+              { field: { sortOrder: 'asc' } },
+              { field: { name: 'asc' } },
+            ],
             take: 3,
           },
-          _count: { select: { topics: { where: { isActive: true } } } },
+          // fields ở đây là tổng số lĩnh vực thật, dùng để tính nhãn "+N".
+          // Không suy ra từ mảng fields phía trên vì mảng đó đã bị cắt còn 3.
+          _count: {
+            select: { topics: { where: { isActive: true } }, fields: true },
+          },
         },
       }),
     ]);
@@ -91,6 +103,7 @@ export class MentorsService {
         major: r.major,
         yearsExperience: r.yearsExperience,
         fields: r.fields.map((f) => f.field),
+        fieldCount: r._count.fields,
         ratingAvg: this.publicRating(r.ratingAvg, r.ratingCount),
         ratingCount: r.ratingCount,
         completedSessionCount: r.completedSessionCount,

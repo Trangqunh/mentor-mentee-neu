@@ -1,6 +1,5 @@
 import {
   CalendarCheck,
-  CalendarClock,
   CalendarPlus,
   CalendarX2,
   CircleCheckBig,
@@ -10,7 +9,7 @@ import {
 import type { NotificationType } from '@/lib/api';
 
 /**
- * Biểu tượng, nhãn và màu cho bảy mốc thông báo của BR-75.
+ * Biểu tượng, nhãn và màu cho sáu mốc thông báo của BR-75.
  *
  * Chọn theo `type` chứ không đoán theo nội dung tiêu đề: tiêu đề do backend soạn
  * và có thể đổi câu chữ bất cứ lúc nào, còn `type` là hợp đồng giữa hai bên.
@@ -33,13 +32,6 @@ export const NOTIFICATION_META: Record<
     icon: CalendarX2,
     label: 'Không được nhận',
     box: 'bg-red-50 text-red-600',
-  },
-  // Đã cắt (docs 1.6) nhưng vẫn còn trong enum của database, nên vẫn phải có
-  // nhãn — thiếu thì giao diện vỡ nếu gặp một bản ghi cũ
-  RESCHEDULE_PROPOSED: {
-    icon: CalendarClock,
-    label: 'Đề xuất giờ khác',
-    box: 'bg-gray-100 text-gray-600',
   },
   SESSION_CANCELLED: {
     icon: CalendarX2,

@@ -18,8 +18,14 @@ import {
   ReasonDialog,
 } from '@/features/admin/admin-ui';
 import { useAdminData } from '@/features/admin/use-admin-data';
+import { useInitialFilter } from '@/features/admin/use-initial-filter';
 import { useAuth } from '@/features/auth/auth-context';
-import { MENTOR_TYPE_LABELS, MENTOR_TYPE_ORDER, formatDate } from '@/features/mentors/labels';
+import {
+  MENTOR_TYPE_LABELS,
+  MENTOR_TYPE_ORDER,
+  MIN_REVIEWS_TO_PUBLISH_RATING,
+  formatDate,
+} from '@/features/mentors/labels';
 import {
   ApiError,
   api,
@@ -47,6 +53,9 @@ const STATUS_TONES: Record<MentorStatus, 'neutral' | 'blue' | 'yellow' | 'green'
 
 type Pending = { mentor: AdminMentor; action: 'suspend' | 'revoke' };
 
+/** Giá trị hợp lệ của bộ lọc trạng thái, dùng để lọc giá trị từ query string */
+const MENTOR_STATUSES = Object.keys(STATUS_TONES) as MentorStatus[];
+
 /**
  * A-03 · Quản lý Mentor (M-15).
  *
@@ -63,9 +72,14 @@ export function AdminMentorsView() {
   const { user: me } = useAuth();
   const isAdmin = me?.roles.includes('ADMIN') ?? false;
 
+  // A-01 dẫn sang đây kèm ?status=SUSPENDED khi bấm vào số Mentor đang bị tạm ngưng
+  const initial = useInitialFilter();
+
   const [draftQuery, setDraftQuery] = useState('');
   const [query, setQuery] = useState('');
-  const [status, setStatus] = useState<MentorStatus | ''>('');
+  const [status, setStatus] = useState<MentorStatus | ''>(() =>
+    initial.oneOf('status', MENTOR_STATUSES),
+  );
   const [mentorType, setMentorType] = useState<MentorType | ''>('');
   const [sort, setSort] = useState<'sessions' | 'rating' | 'newest'>('sessions');
   const [page, setPage] = useState(1);
@@ -139,12 +153,10 @@ export function AdminMentorsView() {
 
   return (
     <AdminShell
-      code="A-03"
       title="Quản lý Mentor"
       subtitle="Tạm ngưng, kích hoạt lại, hoặc thu hồi vai trò Mentor."
       loading={loading}
       onReload={reload}
-      wide
       toolbar={
         <FilterBar>
           <form
@@ -283,7 +295,7 @@ export function AdminMentorsView() {
           placeholder="Ví dụ: Có phản ánh về việc hủy hẹn nhiều lần, cần xem xét trước khi cho nhận hẹn tiếp."
           warning={
             <>
-              BR-71 · Mentor sẽ biến khỏi tìm kiếm và không nhận yêu cầu mới, nhưng{' '}
+              Mentor sẽ biến khỏi tìm kiếm và không nhận yêu cầu mới, nhưng{' '}
               <strong>
                 {pending.mentor.activeSessionCount} buổi đã hẹn vẫn giữ nguyên
               </strong>{' '}
@@ -367,8 +379,12 @@ function MentorCard({
                 {mentor.ratingAvg.toFixed(1)} ({mentor.ratingCount} đánh giá)
               </span>
             ) : (
-              /* BR-23 · dưới 3 đánh giá thì chưa công bố điểm */
-              <span>Chưa đủ 3 đánh giá ({mentor.ratingCount})</span>
+              /* BR-23 · chưa đủ ngưỡng đánh giá thì chưa công bố điểm */
+              <span>
+                {mentor.ratingCount > 0
+                  ? `Chưa đủ ${MIN_REVIEWS_TO_PUBLISH_RATING} đánh giá (${mentor.ratingCount})`
+                  : 'Chưa có đánh giá'}
+              </span>
             )}
             <span>·</span>
             <span>{mentor.completedSessionCount} buổi đã hoàn thành</span>

@@ -24,6 +24,27 @@ export const MIN_NOTICE_HOURS = 12;
 /** BR-29 · Chỉ hiện lịch trống trong 4 tuần kể từ hôm nay */
 export const MAX_HORIZON_DAYS = 28;
 
+/**
+ * BR-26, BR-27 · Số buổi sinh ra từ một khung giờ.
+ *
+ * Khai một lần ở đây rồi dùng cho cả vòng sinh slot thật và phép đếm
+ * `slotCount` trả về giao diện. Để hai chỗ tự tính thì sớm muộn chúng lệch
+ * nhau, mà lệch ở đây nghĩa là con số Mentor thấy khác số buổi thật sự mở ra.
+ *
+ * Công thức cộng `buffer` vào tử số vì buổi cuối KHÔNG cần khoảng nghỉ theo
+ * sau — xem phần giải thích ở vòng lặp trong {@link SlotService.getSlots}.
+ */
+export function countSlots(
+  lengthMinutes: number,
+  durationMinutes: number,
+  bufferMinutes: number,
+): number {
+  if (durationMinutes <= 0 || lengthMinutes < durationMinutes) return 0;
+  return Math.floor(
+    (lengthMinutes + bufferMinutes) / (durationMinutes + bufferMinutes),
+  );
+}
+
 export interface Slot {
   /** Mốc bắt đầu, dạng ISO theo UTC */
   startAt: string;
@@ -106,11 +127,12 @@ export class SlotService {
 
     const profile = await this.prisma.mentorProfile.findUnique({
       where: { userId: mentorId },
-      select: { sessionDurationMinutes: true },
+      select: { sessionDurationMinutes: true, bufferMinutes: true },
     });
     if (!profile) return [];
 
     const duration = profile.sessionDurationMinutes;
+    const buffer = profile.bufferMinutes;
     const rangeStart = new Date(vnMidnightUtcMs(start));
     const rangeEnd = new Date(vnMidnightUtcMs(addDays(end, 1)));
 
@@ -124,10 +146,13 @@ export class SlotService {
         select: { startDate: true, endDate: true },
       }),
       // Buổi đã chiếm giờ. Buổi đã hủy, đã từ chối, đã hết hạn không tính.
+      // Hai trạng thái này khớp đúng mệnh đề WHERE của hai ràng buộc EXCLUDE
+      // `no_overlap_mentor` và `no_overlap_mentee` — lệch nhau thì tầng ứng
+      // dụng mở ra một slot mà database sẽ từ chối khi ghi.
       this.prisma.mentoringSession.findMany({
         where: {
           mentorId,
-          status: { in: ['PENDING', 'CONFIRMED', 'RESCHEDULE_PROPOSED'] },
+          status: { in: ['PENDING', 'CONFIRMED'] },
           endAt: { gt: rangeStart },
           startAt: { lt: rangeEnd },
         },
@@ -183,12 +208,24 @@ export class SlotService {
         const rangeFrom = midnight + rule.startMinute * 60_000;
         const rangeTo = midnight + rule.endMinute * 60_000;
 
-        // BR-27 · Chia khung thành các ô liên tiếp, không chồng lấn.
+        // BR-27 · Chia khung thành các ô không chồng lấn, mỗi ô một buổi.
         // Phần dư cuối khung không đủ một ô thì bỏ.
+        //
+        // BR-26 · Bước nhảy là thời lượng CỘNG khoảng nghỉ, nhưng điều kiện
+        // dừng chỉ xét `t + duration <= rangeTo`. Hai thứ đó phải khác nhau:
+        // nếu điều kiện dừng cũng cộng khoảng nghỉ thì buổi cuối sẽ bị loại oan
+        // khi khung không còn chỗ cho phần nghỉ sau nó — mà phần nghỉ sau buổi
+        // cuối thì chẳng để làm gì, vì không có buổi nào theo sau nữa.
+        //
+        // Ví dụ khung 19:00–22:00, buổi 60 phút, nghỉ 15 phút:
+        //   t = 19:00 → buổi 19:00–20:00   (19:00 + 60 ≤ 22:00 ✓)
+        //   t = 20:15 → buổi 20:15–21:15   (20:15 + 60 ≤ 22:00 ✓)
+        //   t = 21:30 → dừng               (21:30 + 60 > 22:00 ✗)
+        // Kết quả 2 buổi, còn 45 phút cuối không đủ cho buổi thứ ba.
         for (
           let t = rangeFrom;
           t + duration * 60_000 <= rangeTo;
-          t += duration * 60_000
+          t += (duration + buffer) * 60_000
         ) {
           const slotEnd = t + duration * 60_000;
 

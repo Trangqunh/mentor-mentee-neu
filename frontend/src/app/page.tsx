@@ -65,7 +65,7 @@ const STEPS = [
     n: 3,
     title: 'Trao đổi và đánh giá',
     desc: 'Gặp trực tuyến hoặc tại trường, sau buổi hẹn thì đánh giá Mentor.',
-    note: 'Cần hủy thì báo trước 24 giờ. Đánh giá được gửi trong 14 ngày sau buổi hẹn.',
+    note: 'Hủy thì nên báo trước 24 giờ, hủy sát giờ vẫn được nhưng sẽ được ghi nhận. Đánh giá được gửi trong 14 ngày sau buổi hẹn.',
   },
 ];
 

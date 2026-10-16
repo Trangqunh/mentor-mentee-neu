@@ -9,8 +9,17 @@ import { Modal } from '@/components/ui/modal';
 import { dayLabel, slotTime } from '@/features/availability/time';
 import type { SessionItem } from '@/lib/api';
 
-/** BR-49, BR-54 · Lý do hủy và lý do vắng mặt đều tối thiểu 10 ký tự */
+/** BR-49, BR-54 · Lý do hủy sớm và lý do vắng mặt đều tối thiểu 10 ký tự */
 const REASON_MIN = 10;
+
+/**
+ * BR-48b · Hủy muộn cần giải thích dài hơn.
+ *
+ * Lấy đúng con số backend kiểm, nên không có cảnh nút bấm được rồi server từ
+ * chối — cùng cách đã làm với ADMIN_REASON_MIN và NEED_MIN.
+ */
+const LATE_REASON_MIN = 30;
+
 const REASON_MAX = 1000;
 
 function When({ session }: { session: SessionItem }) {
@@ -28,6 +37,7 @@ function ReasonField({
   placeholder,
   value,
   touched,
+  min = REASON_MIN,
   onChange,
   onBlur,
 }: {
@@ -35,22 +45,24 @@ function ReasonField({
   placeholder: string;
   value: string;
   touched: boolean;
+  /** Ngưỡng đổi theo loại hủy (BR-48b), mặc định là ngưỡng thường */
+  min?: number;
   onChange: (v: string) => void;
   onBlur: () => void;
 }) {
   const trimmed = value.trim();
-  const tooShort = trimmed.length < REASON_MIN;
+  const tooShort = trimmed.length < min;
 
   return (
     <Field
       label={label}
       required
-      error={touched && tooShort ? `Cần ít nhất ${REASON_MIN} ký tự.` : undefined}
+      error={touched && tooShort ? `Cần ít nhất ${min} ký tự.` : undefined}
       hint={
         trimmed.length === 0
-          ? `Tối thiểu ${REASON_MIN} ký tự`
+          ? `Tối thiểu ${min} ký tự`
           : tooShort
-            ? `Cần thêm ${REASON_MIN - trimmed.length} ký tự`
+            ? `Cần thêm ${min - trimmed.length} ký tự`
             : `${trimmed.length}/${REASON_MAX} ký tự`
       }
     >
@@ -76,6 +88,15 @@ function ReasonField({
  * thao tác không hoàn tác được, và muốn đổi giờ thì hủy rồi đặt lại (BR-56).
  * Điều thứ ba quan trọng vì "đổi giờ" là nhu cầu tự nhiên mà hệ thống không có,
  * nên phải chỉ đường thay vì để người dùng đi tìm.
+ *
+ * MỘT HỘP THOẠI, HAI MỨC ĐỘ (BR-48, BR-48b). Hủy muộn không phải một chức năng
+ * khác nên không tách hộp thoại riêng — chỉ đổi cảnh báo, ngưỡng độ dài lý do
+ * và chữ trên nút. Người dùng vẫn đang làm cùng một việc, chỉ là ở thời điểm
+ * mà việc đó gây thiệt hại thật cho bên kia, nên phải nói rõ điều đó ra.
+ *
+ * Cố ý KHÔNG chặn. Chặn nút Hủy lúc này không làm buổi hẹn diễn ra được, nó chỉ
+ * khiến bên còn lại không được báo trước — xem phần lập luận ở `cancelKind`
+ * trong backend/src/sessions/session-rules.ts.
  */
 export function CancelDialog({
   session,
@@ -94,12 +115,15 @@ export function CancelDialog({
   const [touched, setTouched] = useState(false);
 
   if (!session) return null;
+
+  const isLate = session.cancelKind === 'LATE';
+  const min = isLate ? LATE_REASON_MIN : REASON_MIN;
   const trimmed = reason.trim();
 
   return (
     <Modal
       open
-      title="Hủy buổi hẹn"
+      title={isLate ? 'Hủy buổi hẹn sát giờ' : 'Hủy buổi hẹn'}
       description={<When session={session} />}
       onClose={onClose}
       footer={
@@ -112,7 +136,7 @@ export function CancelDialog({
             disabled={busy}
             onClick={() => {
               setTouched(true);
-              if (trimmed.length >= REASON_MIN) onSubmit(trimmed);
+              if (trimmed.length >= min) onSubmit(trimmed);
             }}
           >
             {busy ? (
@@ -123,7 +147,7 @@ export function CancelDialog({
             ) : (
               <>
                 <Trash2 className="size-4" aria-hidden />
-                Hủy buổi hẹn
+                {isLate ? 'Vẫn hủy buổi hẹn' : 'Hủy buổi hẹn'}
               </>
             )}
           </Button>
@@ -131,14 +155,28 @@ export function CancelDialog({
       }
     >
       <div className="space-y-4">
-        <Alert tone="warning" title="Không hoàn tác được">
-          {session.party.fullName} sẽ nhận được thông báo kèm lý do bạn viết.
-          Khung giờ này sẽ mở lại cho người khác đặt ngay.
-        </Alert>
+        {isLate ? (
+          <Alert tone="warning" title="Còn dưới 24 giờ trước giờ hẹn">
+            {session.party.fullName} gần như không còn thời gian sắp xếp việc
+            khác, và khung giờ này cũng khó có người đặt lại kịp. Lượt hủy sẽ
+            được ghi nhận là <strong>hủy sát giờ</strong> trong lịch sử của bạn.
+            Hủy muộn nhiều lần trong 30 ngày sẽ sinh cảnh báo cho Quản trị viên.
+          </Alert>
+        ) : (
+          <Alert tone="warning" title="Không hoàn tác được">
+            {session.party.fullName} sẽ nhận được thông báo kèm lý do bạn viết.
+            Khung giờ này sẽ mở lại cho người khác đặt ngay.
+          </Alert>
+        )}
 
         <ReasonField
-          label="Lý do hủy"
-          placeholder="Ví dụ: Mình có việc gia đình đột xuất, xin lỗi bạn."
+          label={isLate ? 'Chuyện gì đã xảy ra' : 'Lý do hủy'}
+          min={min}
+          placeholder={
+            isLate
+              ? 'Ví dụ: Mình vừa có việc gia đình đột xuất phải về quê ngay tối nay, thành thật xin lỗi bạn vì báo quá gấp.'
+              : 'Ví dụ: Mình có việc gia đình đột xuất, xin lỗi bạn.'
+          }
           value={reason}
           touched={touched}
           onChange={setReason}
@@ -146,8 +184,17 @@ export function CancelDialog({
         />
 
         <p className="text-xs leading-relaxed text-gray-500">
-          Muốn đổi sang giờ khác? Hệ thống không đổi giờ trực tiếp được. Bạn hủy
-          buổi này rồi đặt lại giờ mới nhé.
+          {isLate ? (
+            <>
+              Báo sớm vẫn tốt hơn không báo. Nếu bạn không hủy mà cũng không đến,
+              bên còn lại sẽ chờ mà không biết chuyện gì.
+            </>
+          ) : (
+            <>
+              Muốn đổi sang giờ khác? Hệ thống không đổi giờ trực tiếp được. Bạn
+              hủy buổi này rồi đặt lại giờ mới nhé.
+            </>
+          )}
         </p>
 
         {error && <Alert tone="error">{error}</Alert>}

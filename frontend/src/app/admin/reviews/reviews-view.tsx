@@ -17,12 +17,15 @@ import {
   ReasonDialog,
 } from '@/features/admin/admin-ui';
 import { useAdminData } from '@/features/admin/use-admin-data';
+import { useInitialFilter } from '@/features/admin/use-initial-filter';
 import { useAuth } from '@/features/auth/auth-context';
 import { ApiError, api, type AdminReview } from '@/lib/api';
 import { formatDateTime } from '@/lib/utils';
 
 /** 'all' thay vì chuỗi rỗng vì bộ lọc này có ba giá trị, trong đó có false */
 type HiddenFilter = 'all' | 'visible' | 'hidden';
+
+const HIDDEN_FILTERS = ['all', 'visible', 'hidden'] as const satisfies readonly HiddenFilter[];
 
 /**
  * A-05 · Quản lý đánh giá (M-15).
@@ -39,8 +42,13 @@ export function AdminReviewsView() {
   const { user: me } = useAuth();
   const isAdmin = me?.roles.includes('ADMIN') ?? false;
 
+  // A-01 dẫn sang đây kèm ?hidden=hidden khi bấm vào số đánh giá đang bị ẩn
+  const initial = useInitialFilter();
+
   const [rating, setRating] = useState<number | ''>('');
-  const [hidden, setHidden] = useState<HiddenFilter>('all');
+  const [hidden, setHidden] = useState<HiddenFilter>(() =>
+    initial.oneOfOr('hidden', HIDDEN_FILTERS, 'all'),
+  );
   const [page, setPage] = useState(1);
 
   const [flash, setFlash] = useState<string | null>(null);
@@ -104,7 +112,6 @@ export function AdminReviewsView() {
 
   return (
     <AdminShell
-      code="A-05"
       title="Quản lý đánh giá"
       subtitle="Ẩn đánh giá không phù hợp. Không sửa nội dung, không xóa cứng."
       loading={loading}
@@ -210,8 +217,8 @@ export function AdminReviewsView() {
             <>
               Đánh giá được <strong>ẩn mềm</strong>: nội dung gốc vẫn lưu lại để đối
               chiếu nếu có tranh chấp, và người viết vẫn thấy đánh giá của mình kèm
-              nhãn đã bị ẩn (BR-61). Điểm trung bình của Mentor sẽ được tính lại
-              ngay (BR-62). Bạn hiện lại được bất cứ lúc nào.
+              nhãn đã bị ẩn. Điểm trung bình của Mentor sẽ được tính lại ngay.
+              Bạn hiện lại được bất cứ lúc nào.
             </>
           }
           busy={busyId === hiding.id}

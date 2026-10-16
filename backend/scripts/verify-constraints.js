@@ -81,6 +81,25 @@ const bad = (m) => {
       }
     };
 
+    /**
+     * Doi ngau cua expectFail: khang dinh mot phep ghi HOP LE di qua duoc.
+     *
+     * Can thiet khi noi mot rang buoc: khong co ca nay thi mot rang buoc viet
+     * qua chat (chan ca gia tri dung) van xanh het bang kiem, vi moi ca con lai
+     * deu chi kiem huong "bi chan".
+     */
+    const expectOk = async (label, fn) => {
+      await c.query('savepoint sp');
+      try {
+        await fn();
+        await c.query('rollback to savepoint sp');
+        ok(`${label} — duoc phep`);
+      } catch (e) {
+        await c.query('rollback to savepoint sp');
+        bad(`${label} — le ra phai duoc phep ma lai bi chan, ma loi ${e.code}`);
+      }
+    };
+
     // Buổi gốc: 01/09/2026 12:00–13:00 UTC
     await mkSession(mentor, mentee, '2026-09-01T12:00:00Z', '2026-09-01T13:00:00Z');
     ok('tao buoi hen dau tien');
@@ -97,11 +116,16 @@ const bad = (m) => {
       '23P01',
     );
 
-    // Buổi kề sát nhau, không chồng lấn -> phải được phép (BR-26: không có buffer)
+    // Buổi kề sát nhau, không chồng lấn -> phải được phép.
+    //
+    // Khoang nghi cua BR-26 chi anh huong viec SINH slot, khong phai mot rang
+    // buoc o tang database: hai buoi ke sat van la du lieu hop le. Ca nay bao
+    // dam dieu kien `&&` cua rang buoc EXCLUDE khong bi viet qua tay thanh ca
+    // chan hai khoang chi tiep giap nhau.
     await c.query('savepoint sp2');
     try {
       await mkSession(mentor, mentee2, '2026-09-01T13:00:00Z', '2026-09-01T14:00:00Z');
-      ok('BR-26 buoi ke sat 13:00-14:00 duoc phep (khong co buffer)');
+      ok('BR-26 buoi ke sat 13:00-14:00 duoc phep (DB khong chan tiep giap)');
       await c.query('rollback to savepoint sp2');
     } catch (e) {
       await c.query('rollback to savepoint sp2');
@@ -131,13 +155,65 @@ const bad = (m) => {
       '23514',
     );
 
+    // BR-25 · Thoi luong phai la boi so cua 15 phut, trong khoang 30-120.
+    // Tu ban 1.13, 90 phut la HOP LE — truoc day ca nay dung 90 va mong doi bi
+    // chan. Nay kiem hai huong sai thuc su: khong phai boi so, va vuot tran.
     await expectFail(
-      'BR-25 thoi luong 90 phut',
+      'BR-25 thoi luong 50 phut (khong phai boi so cua 15)',
+      () =>
+        c.query(`update mentor_profiles set session_duration_minutes = 50 where user_id = $1`, [
+          mentor,
+        ]),
+      '23514',
+    );
+
+    await expectFail(
+      'BR-25 thoi luong 150 phut (vuot tran 120)',
+      () =>
+        c.query(`update mentor_profiles set session_duration_minutes = 150 where user_id = $1`, [
+          mentor,
+        ]),
+      '23514',
+    );
+
+    // Doi chieu: 90 phut phai duoc chap nhan
+    await expectOk(
+      'BR-25 thoi luong 90 phut duoc phep',
       () =>
         c.query(`update mentor_profiles set session_duration_minutes = 90 where user_id = $1`, [
           mentor,
         ]),
+    );
+
+    // BR-26 · Khoang nghi: boi so cua 5 phut, trong khoang 0-30
+    await expectFail(
+      'BR-26 khoang nghi 7 phut (khong phai boi so cua 5)',
+      () =>
+        c.query(`update mentor_profiles set buffer_minutes = 7 where user_id = $1`, [
+          mentor,
+        ]),
       '23514',
+    );
+
+    await expectFail(
+      'BR-26 khoang nghi 35 phut (vuot tran 30)',
+      () =>
+        c.query(`update mentor_profiles set buffer_minutes = 35 where user_id = $1`, [
+          mentor,
+        ]),
+      '23514',
+    );
+
+    await expectOk('BR-26 khoang nghi 15 phut duoc phep', () =>
+      c.query(`update mentor_profiles set buffer_minutes = 15 where user_id = $1`, [
+        mentor,
+      ]),
+    );
+
+    await expectOk('BR-26 khoang nghi 0 phut (mac dinh) duoc phep', () =>
+      c.query(`update mentor_profiles set buffer_minutes = 0 where user_id = $1`, [
+        mentor,
+      ]),
     );
 
     await expectFail(

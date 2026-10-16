@@ -2,28 +2,30 @@
 
 import {
   AlertTriangle,
-  ArrowLeft,
   Briefcase,
   Check,
   CircleUser,
   ExternalLink,
-  FileText,
   Loader2,
   Quote,
-  RefreshCw,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Avatar } from '@/components/ui/avatar';
-import { Button, ButtonLink } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Badge, Card } from '@/components/ui/card';
 import { Field, Textarea } from '@/components/ui/field';
 import { Modal } from '@/components/ui/modal';
+import {
+  AdminShell,
+  EmptyBlock,
+  LoadingBlock,
+} from '@/features/admin/admin-ui';
 import { useAuth } from '@/features/auth/auth-context';
 import { MENTOR_TYPE_LABELS, formatDate, formatPeriod } from '@/features/mentors/labels';
-import { cn } from '@/lib/utils';
+import { cn, formatDateTime } from '@/lib/utils';
 import {
   ApiError,
   api,
@@ -140,116 +142,78 @@ export function ApplicationsReview() {
     }
   };
 
-  if (!isAdmin) {
-    return (
-      <div className="mx-auto max-w-2xl px-4 py-20">
-        <Alert tone="error" title="Bạn không có quyền vào khu vực này">
-          Khu vực quản trị chỉ dành cho Quản trị viên.
-        </Alert>
-        <ButtonLink href="/" className="mt-6">
-          Về trang chủ
-        </ButtonLink>
-      </div>
-    );
-  }
-
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10">
-      <Link
-        href="/admin"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-neu-600 hover:underline"
-      >
-        <ArrowLeft className="size-4" aria-hidden />
-        Khu vực quản trị
-      </Link>
-
-      <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <Badge>A-04</Badge>
-          <h1 className="mt-2 text-2xl font-semibold text-gray-900">
-            Duyệt đơn đăng ký Mentor
-          </h1>
-          <p className="mt-1 text-sm text-gray-600">
-            Xét theo bản chụp hồ sơ tại thời điểm gửi đơn.
-          </p>
+    <AdminShell
+      title="Duyệt đơn đăng ký Mentor"
+      subtitle="Xét theo bản chụp hồ sơ tại thời điểm gửi đơn."
+      loading={loading}
+      onReload={reload}
+      toolbar={
+        /* Ba tab theo trạng thái đơn. Màn hình này dùng tab thay vì hàng bộ lọc
+           như năm màn hình kia, vì trạng thái đơn là thứ Admin chuyển qua lại
+           liên tục chứ không phải một điều kiện lọc trong nhiều điều kiện. */
+        <div
+          className="flex gap-1 border-b border-gray-200"
+          role="tablist"
+          aria-label="Trạng thái đơn"
+        >
+          {TABS.map((tab) => {
+            const active = status === tab.status;
+            return (
+              <button
+                key={tab.status}
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setStatus(tab.status);
+                  setFlash(null);
+                }}
+                className={cn(
+                  '-mb-px flex items-center gap-1.5 border-b-2 px-3.5 py-2.5 text-sm font-medium transition-colors',
+                  active
+                    ? 'border-neu-600 text-neu-700'
+                    : 'border-transparent text-gray-500 hover:text-gray-800',
+                )}
+              >
+                {tab.label}
+                {tab.status === 'PENDING' && (data?.pendingCount ?? 0) > 0 && (
+                  <span className="rounded-full bg-accent-100 px-1.5 py-0.5 text-[11px] font-semibold text-accent-600">
+                    {data?.pendingCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
+      }
+    >
+      {flash && <Alert tone="success">{flash}</Alert>}
+      {error && <Alert tone="error">{error}</Alert>}
 
-        <Button variant="ghost" size="sm" onClick={reload} disabled={loading}>
-          <RefreshCw className={cn('size-4', loading && 'animate-spin')} aria-hidden />
-          Làm mới
-        </Button>
-      </div>
-
-      {/* --- Ba tab theo trạng thái đơn ---------------------------------- */}
-      <div
-        className="mt-5 flex gap-1 border-b border-gray-200"
-        role="tablist"
-        aria-label="Trạng thái đơn"
-      >
-        {TABS.map((tab) => {
-          const active = status === tab.status;
-          return (
-            <button
-              key={tab.status}
-              role="tab"
-              aria-selected={active}
-              onClick={() => {
-                setStatus(tab.status);
-                setFlash(null);
-              }}
-              className={cn(
-                '-mb-px flex items-center gap-1.5 border-b-2 px-3.5 py-2.5 text-sm font-medium transition-colors',
-                active
-                  ? 'border-neu-600 text-neu-700'
-                  : 'border-transparent text-gray-500 hover:text-gray-800',
-              )}
-            >
-              {tab.label}
-              {tab.status === 'PENDING' && (data?.pendingCount ?? 0) > 0 && (
-                <span className="rounded-full bg-accent-100 px-1.5 py-0.5 text-[11px] font-semibold text-accent-600">
-                  {data?.pendingCount}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="mt-5 space-y-4">
-        {flash && <Alert tone="success">{flash}</Alert>}
-        {error && <Alert tone="error">{error}</Alert>}
-
-        {loading ? (
-          <div className="flex flex-col items-center gap-3 py-16">
-            <Loader2 className="size-7 animate-spin text-neu-600" aria-hidden />
-            <p className="text-sm text-gray-500">Đang tải…</p>
-          </div>
-        ) : !data || data.items.length === 0 ? (
-          <Card className="px-6 py-14 text-center">
-            <FileText className="mx-auto size-9 text-gray-300" aria-hidden />
-            <p className="mt-3 text-sm text-gray-600">
-              {status === 'PENDING'
-                ? 'Không có đơn nào đang chờ xét.'
-                : 'Chưa có đơn nào ở trạng thái này.'}
-            </p>
-          </Card>
-        ) : (
-          data.items.map((application) => (
-            <ApplicationCard
-              key={application.id}
-              application={application}
-              busy={busyId === application.id}
-              onApprove={() => void approve(application)}
-              onReject={() => {
-                setRejecting(application);
-                setReason('');
-                setTouched(false);
-                setDialogError(null);
-              }}
-            />
-          ))
-        )}
-      </div>
+      {loading ? (
+        <LoadingBlock />
+      ) : !data || data.items.length === 0 ? (
+        <EmptyBlock>
+          {status === 'PENDING'
+            ? 'Không có đơn nào đang chờ xét.'
+            : 'Chưa có đơn nào ở trạng thái này.'}
+        </EmptyBlock>
+      ) : (
+        data.items.map((application) => (
+          <ApplicationCard
+            key={application.id}
+            application={application}
+            busy={busyId === application.id}
+            onApprove={() => void approve(application)}
+            onReject={() => {
+              setRejecting(application);
+              setReason('');
+              setTouched(false);
+              setDialogError(null);
+            }}
+          />
+        ))
+      )}
 
       {/* --- Hộp thoại từ chối (BR-67) ----------------------------------- */}
       {rejecting && (
@@ -289,7 +253,7 @@ export function ApplicationsReview() {
         >
           <div className="space-y-4">
             <Alert tone="info">
-              Lý do sẽ được gửi cho người nộp đơn kèm mốc được nộp lại sau 7 ngày.
+              Lý do sẽ được gửi cho người nộp đơn kèm mốc được nộp lại sau 24 giờ.
               Hãy nêu cụ thể cần bổ sung gì để lần sau họ làm đúng.
             </Alert>
 
@@ -320,7 +284,7 @@ export function ApplicationsReview() {
           </div>
         </Modal>
       )}
-    </div>
+    </AdminShell>
   );
 }
 
@@ -457,9 +421,12 @@ function ApplicationCard({
               {application.rejectReason}
             </p>
           )}
+          {/* BR-67 · Kèm GIỜ, không chỉ ngày. Mốc chờ là 24 giờ từ bản 1.17,
+              nên sai số một ngày bằng đúng một nửa quy định — cùng lý do như
+              ghi chú ở trang /become-mentor. */}
           {application.canReapplyAt && (
             <p className="mt-1.5">
-              Được nộp lại từ {formatDate(application.canReapplyAt)}
+              Được nộp lại từ {formatDateTime(application.canReapplyAt)}
             </p>
           )}
         </div>

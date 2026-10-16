@@ -33,8 +33,8 @@ cho phép Mentee tự phát triển thành Mentor trong tương lai, tạo thàn
 |---|---|---|
 | QĐ-01 | Luồng đặt lịch | **Request-with-slot**: Mentee chọn chủ đề + thời lượng + hình thức + giờ cụ thể trong 1 wizard rồi gửi. Mentor xác nhận 1 lần. Bỏ mô hình 2 bước (xin trước – chọn giờ sau) |
 | QĐ-02 | Tự động xác nhận | Mentor có công tắc "Tự động xác nhận lịch hẹn". Bật → buổi hẹn vào CONFIRMED ngay. Tắt → chờ mentor duyệt |
-| QĐ-03 | Thời lượng buổi | Mentor chọn **một thời lượng cố định** cho mọi buổi của mình: 30, 45 hoặc 60 phút. Mentee không chọn thời lượng |
-| QĐ-04 | Cách lưu lịch rảnh | Lưu **khung giờ lặp theo tuần** + ngoại lệ nghỉ. **Không** sinh sẵn slot trong DB. Khi mentee mở lịch, hệ thống chia mỗi khung giờ thành **các ô liên tiếp bằng nhau**, mỗi ô dài đúng bằng thời lượng của mentor. Không có buffer, không có bước trượt |
+| QĐ-03 | Thời lượng buổi | Mentor chọn **một thời lượng cố định** cho mọi buổi của mình: bội số của 15 phút, trong khoảng 30–120 phút (7 mức). Mentee không chọn thời lượng. Bản đầu chỉ cho 30/45/60 — xem nhật ký thay đổi bản 1.13 của tài liệu nghiệp vụ |
+| QĐ-04 | Cách lưu lịch rảnh | Lưu **khung giờ lặp theo tuần** + ngoại lệ nghỉ. **Không** sinh sẵn slot trong DB. Khi mentee mở lịch, hệ thống chia mỗi khung giờ thành **các ô bằng nhau, không chồng lấn**, mỗi ô dài đúng bằng thời lượng của mentor, cách nhau đúng bằng khoảng nghỉ mentor chọn (mặc định 0). Không có bước trượt |
 | QĐ-05 | Hình thức buổi | ONLINE (mentor dán link Google Meet/Zoom) và OFFLINE (gặp tại trường, mentor khai địa điểm) |
 | QĐ-06 | Email đăng ký | Tự do, mọi tên miền. Bắt buộc xác thực email bằng link |
 | QĐ-07 | Đối tượng Mentor | 5 nhóm: SINH_VIEN, CUU_SINH_VIEN, GIANG_VIEN, NGUOI_DI_LAM, DOI_TAC_DN. Dùng làm bộ lọc tìm kiếm |
@@ -60,7 +60,7 @@ cho phép Mentee tự phát triển thành Mentor trong tương lai, tạo thàn
 |---|---|---|
 | M-01 | Đăng ký, đăng nhập, xác thực email qua link, quên mật khẩu, đổi mật khẩu, đăng xuất | JWT access + refresh token. Mật khẩu băm bằng Argon2 |
 | M-02 | Phân quyền 3 vai trò MENTEE / MENTOR / ADMIN; một người dùng có thể đồng thời là Mentee và Mentor | Bảng `user_roles` nhiều-nhiều, không dùng cột enum đơn |
-| M-03 | Hồ sơ Mentee: ảnh đại diện, họ tên, khóa, chuyên ngành, giới thiệu, kỹ năng, lĩnh vực quan tâm, mục tiêu mentoring | Khóa và chuyên ngành **không bắt buộc** (QĐ-08). Ảnh cũng không bắt buộc: không tải ảnh thì hệ thống hiện chữ cái đầu của tên |
+| M-03 | Hồ sơ Mentee: ảnh đại diện, họ tên, khóa, chuyên ngành, giới thiệu, kỹ năng, lĩnh vực quan tâm, mục tiêu mentoring. Mentor đã có buổi hẹn và Admin xem được hồ sơ này | Khóa và chuyên ngành **không bắt buộc** (QĐ-08). Ảnh cũng không bắt buộc: không tải ảnh thì hệ thống hiện chữ cái đầu của tên. Hồ sơ Mentee **không công khai**, phạm vi người xem theo BR-13b |
 | M-04 | Hồ sơ Mentor: loại mentor, tiêu đề nghề nghiệp, giới thiệu, kinh nghiệm học tập/làm việc/thực tập, kỹ năng, lĩnh vực mentoring, danh sách chủ đề có thể hỗ trợ | Kinh nghiệm là danh sách nhiều dòng, có loại và mốc thời gian |
 | M-05 | Danh mục Lĩnh vực / Kỹ năng / Chuyên ngành do Admin quản lý (CRUD) | Là bảng dữ liệu, không phải text tự do — điều kiện để lọc hoạt động được |
 
@@ -75,33 +75,39 @@ cho phép Mentee tự phát triển thành Mentor trong tương lai, tạo thàn
 
 | # | Chức năng | Ghi chú phạm vi |
 |---|---|---|
-| M-08 | Mentor khai lịch rảnh: khung giờ lặp theo tuần + ngoại lệ nghỉ; chọn **một** thời lượng cố định (30/45/60); bật/tắt tự động xác nhận; khai hình thức nhận (online/offline/cả hai), link họp mặc định, địa điểm mặc định | **Bỏ** ngoại lệ "rảnh thêm ngày lẻ" để tiết kiệm thời gian |
-| M-09 | Wizard đặt lịch **3 bước** cho Mentee: (1) chọn chủ đề, (2) chọn giờ + hình thức, (3) nhập mục tiêu + nội dung cần hỗ trợ + lời nhắn. Kèm **giữ chỗ 10 phút** có đếm ngược, và chặn đặt trùng ở tầng DB | Đặt trước tối thiểu 12 giờ, xem lịch xa tối đa 4 tuần. Không buffer, không bước trượt |
+| M-08 | Mentor khai lịch rảnh: khung giờ lặp theo tuần + ngoại lệ nghỉ; chọn **một** thời lượng cố định (bội số của 15 phút, từ 30 đến 120) và **thời gian nghỉ giữa hai buổi** (bội số của 5 phút, 0–30, mặc định 0); bật/tắt tự động xác nhận; khai hình thức nhận (online/offline/cả hai), link họp mặc định, địa điểm mặc định | **Bỏ** ngoại lệ "rảnh thêm ngày lẻ" để tiết kiệm thời gian. Giao diện xem trước ngay khung giờ đang nhập sẽ thành mấy buổi, và hệ quả khi đổi thời lượng hoặc khoảng nghỉ — xem nhật ký thay đổi bản 1.13 và 1.14 |
+| M-09 | Wizard đặt lịch **3 bước** cho Mentee: (1) chọn chủ đề, (2) chọn giờ + hình thức, (3) nhập mục tiêu + nội dung cần hỗ trợ + lời nhắn. Kèm **giữ chỗ 10 phút** có đếm ngược, và chặn đặt trùng ở tầng DB | Đặt trước tối thiểu 12 giờ, xem lịch xa tối đa 4 tuần. Không có bước trượt |
 | M-10 | Mentor phản hồi yêu cầu: Xác nhận / Từ chối kèm lý do. Tự động hết hạn sau 72 giờ không phản hồi | **Đã cắt "Đề xuất giờ khác"** — xem nhật ký thay đổi ngày 16/08 |
 | M-11 | Trang "Lịch hẹn của tôi" cho cả Mentee và Mentor, 4 tab: Chờ xác nhận / Sắp tới / Chờ đánh giá / Đã qua | Cùng một trang, nội dung đổi theo vai trò đang xem |
-| M-12 | Hủy lịch (chỉ khi còn ≥ 24 giờ, bắt buộc nêu lý do, slot được trả về trống) và đánh dấu buổi đã hoàn thành | Mentor bấm hoàn thành; nếu sau 48 giờ không ai bấm thì cron tự chuyển |
+| M-12 | Hủy lịch (bắt buộc nêu lý do, slot được trả về trống) và đánh dấu buổi đã hoàn thành | Hủy sớm (≥ 24 giờ) cần lý do 10 ký tự; **hủy muộn** (dưới 24 giờ) vẫn được phép nhưng cần 30 ký tự và bị ghi nhận, tính vào cảnh báo BR-51 — xem nhật ký thay đổi bản 1.11 của tài liệu nghiệp vụ. Mentor bấm hoàn thành; nếu sau 48 giờ không ai bấm thì cron tự chuyển |
 
 ### Nhóm Đánh giá & Phát triển Mentor
 
 | # | Chức năng | Ghi chú phạm vi |
 |---|---|---|
 | M-13 | Mentee đánh giá mentor sau buổi hoàn thành: 1–5 sao + nhận xét; mỗi buổi chỉ 1 đánh giá; tự cập nhật điểm trung bình của mentor | Cho sửa trong 24 giờ đầu |
-| M-14 | Mentee gửi đơn đăng ký làm Mentor (có kiểm tra hồ sơ đủ điều kiện trước khi cho gửi); Admin duyệt hoặc từ chối kèm lý do; được nộp lại sau 7 ngày | Điều kiện đủ lấy theo **BR-14**: loại mentor, tiêu đề nghề nghiệp, giới thiệu ≥ 100 ký tự, ≥ 1 kinh nghiệm, ≥ 1 lĩnh vực, ≥ 1 kỹ năng, ≥ 1 chủ đề hỗ trợ. **Ảnh không nằm trong điều kiện** (BR-14 bản 1.4) |
+| M-14 | Mentee gửi đơn đăng ký làm Mentor (có kiểm tra hồ sơ đủ điều kiện trước khi cho gửi); Admin duyệt hoặc từ chối kèm lý do; được nộp lại sau 24 giờ | Điều kiện đủ lấy theo **BR-14**: loại mentor, tiêu đề nghề nghiệp, giới thiệu ≥ 100 ký tự, ≥ 1 kinh nghiệm, ≥ 1 lĩnh vực, ≥ 1 kỹ năng, ≥ 1 chủ đề hỗ trợ. **Ảnh không nằm trong điều kiện** (BR-14 bản 1.4) |
 
 ### Nhóm Quản trị & Thông báo
 
 | # | Chức năng | Ghi chú phạm vi |
 |---|---|---|
-| M-15 | Khu vực quản trị gồm 6 màn hình: quản lý người dùng, quản lý mentor, duyệt đơn đăng ký mentor, quản lý đánh giá, theo dõi buổi mentoring, quản lý danh mục | Chi tiết từng màn hình ở **mục 3.6**. Áp dụng QĐ-12 |
+| M-15 | Khu vực quản trị gồm 7 màn hình: bảng điều khiển, quản lý người dùng, quản lý mentor, duyệt đơn đăng ký mentor, quản lý đánh giá, theo dõi buổi mentoring, quản lý danh mục | Chi tiết từng màn hình ở **mục 3.6**. Áp dụng QĐ-12. Bảng điều khiển (A-01) ban đầu ở nhóm SHOULD, **đã làm bù** — xem nhật ký thay đổi bản 1.19 của tài liệu nghiệp vụ |
 | M-16 | Thông báo in-app (chuông + trang danh sách) cho 6 mốc: có yêu cầu mới, được xác nhận, bị từ chối, buổi bị hủy, buổi đã hoàn thành, đơn mentor được duyệt/từ chối. Email cho 2 việc: xác thực tài khoản, đặt lại mật khẩu | Từ 7 mốc còn 6 do cắt "đề xuất giờ khác" (N-04). Nhắc lịch 24h/1h qua email chuyển sang SHOULD |
 
 ### 3.6 Chi tiết khu vực quản trị (M-15)
 
 Nguyên tắc áp dụng: **QĐ-12**.
 
+Bảy màn hình dùng chung một khung: **cột danh mục bên trái** luôn hiện, nhóm theo
+chủ đề, nên đổi màn hình chỉ mất một lần bấm và người dùng luôn thấy mình đang ở
+đâu. Trên màn hình hẹp cột này thành một dải cuộn ngang đặt phía trên phần nội
+dung. Yêu cầu đăng nhập và phép kiểm vai trò Quản trị viên nằm ở khung chung, không
+lặp ở từng màn hình — xem nhật ký thay đổi bản 1.20 của tài liệu nghiệp vụ.
+
 | Mã | Màn hình | Admin làm được | Admin KHÔNG làm được |
 |---|---|---|---|
-| A-01 | Bảng điều khiển | *Thuộc SHOULD (S-01), chưa làm trong 4 tuần* | — |
+| A-01 | Bảng điều khiển | **Việc đang chờ xử lý** — 5 nhóm (đơn chờ xét, buổi chờ Mentor xác nhận, tài khoản bị khóa, Mentor bị tạm ngưng, đánh giá bị ẩn), mỗi nhóm kèm mốc chờ lâu nhất và dẫn tới màn hình đã lọc sẵn; **cảnh báo hủy muộn** theo BR-51; **số liệu tình hình chung** về người dùng, hồ sơ Mentor, buổi mentoring và đánh giá | Mọi hành động — màn hình này **chỉ đọc**, mỗi con số chỉ dẫn sang màn hình chuyên trách |
 | A-02 | Quản lý người dùng | Danh sách + tìm theo tên/email + lọc theo vai trò và trạng thái; xem hồ sơ ở chế độ chỉ đọc; **khóa** tài khoản kèm lý do; **mở khóa**; **gửi link đặt lại mật khẩu** | Sửa nội dung hồ sơ; xem hoặc đổi mật khẩu; xóa tài khoản; tự khóa chính mình |
 | A-03 | Quản lý Mentor | Danh sách + lọc theo loại mentor / trạng thái / khoảng điểm; sắp xếp theo số buổi hoặc điểm; **tạm ngưng** kèm lý do; **kích hoạt lại**; **thu hồi vai trò Mentor** | Sửa giới thiệu, kinh nghiệm, kỹ năng, lĩnh vực, chủ đề hỗ trợ của mentor; sửa lịch rảnh của mentor |
 | A-04 | Duyệt đơn đăng ký Mentor | Danh sách đơn; xem **bản chụp hồ sơ tại thời điểm gửi đơn**; **duyệt**; **từ chối** kèm lý do | Sửa nội dung đơn; tự tạo đơn hộ người dùng |
@@ -109,7 +115,7 @@ Nguyên tắc áp dụng: **QĐ-12**.
 | A-06 | Theo dõi buổi mentoring | Danh sách toàn hệ thống + lọc theo trạng thái / khoảng thời gian / mentor; xem chi tiết một buổi; **hủy buổi khi có vi phạm** kèm lý do | Tạo buổi hẹn; sửa giờ hoặc thời lượng; đánh dấu hoàn thành hộ; đánh giá hộ |
 | A-07 | Quản lý danh mục | **Toàn quyền** thêm / sửa / sắp xếp / **ngưng sử dụng** Lĩnh vực, Kỹ năng, Chuyên ngành | Xóa cứng mục đang được sử dụng |
 
-Ba hành vi liên đới cần lưu ý khi lập trình:
+Bốn hành vi liên đới cần lưu ý khi lập trình:
 
 1. **Khóa tài khoản** → thu hồi toàn bộ refresh token, ẩn hồ sơ mentor khỏi tìm kiếm,
    **tự động hủy các buổi PENDING/CONFIRMED trong tương lai** và thông báo cho bên còn lại.
@@ -117,6 +123,12 @@ Ba hành vi liên đới cần lưu ý khi lập trình:
    phải tính lại `rating_avg` / `rating_count` trong cùng một giao dịch.
 3. **Ngưng sử dụng danh mục** → hồ sơ đã chọn vẫn giữ nguyên, nhưng không xuất hiện
    cho lựa chọn mới và không hiện trong bộ lọc tìm kiếm.
+4. **Tạm ngưng hoặc thu hồi vai trò Mentor** → lý do phải đến được chính Mentor đó.
+   Đây là điều kiện để QĐ-12 đứng vững: nguyên tắc "Admin không sửa nội dung của người
+   khác, Admin đổi trạng thái kèm lý do để người ta tự sửa" chỉ đúng khi nửa sau thật sự
+   xảy ra. Hồ sơ Mentor của chính chủ trả về `statusReason` ở hai trạng thái SUSPENDED
+   và REVOKED, **không kèm tên Quản trị viên** đã thao tác. Tương tự, lý do khóa tài
+   khoản được ghép vào thông báo lúc người bị khóa đăng nhập.
 
 ---
 
@@ -126,7 +138,7 @@ Thứ tự ưu tiên từ trên xuống.
 
 | # | Chức năng |
 |---|---|
-| S-01 | Dashboard thống kê cho Admin: số buổi theo tháng, mentor hoạt động nhiều nhất, tỷ lệ hoàn thành, lĩnh vực được quan tâm nhất |
+| S-01 | ~~Dashboard cho Admin~~ → **phần việc cần làm và số liệu hiện trạng đã làm** ở A-01 (bản 1.19). Còn lại trong SHOULD là phần **thống kê theo thời gian**: số buổi theo từng tháng, mentor hoạt động nhiều nhất, tỷ lệ hoàn thành, lĩnh vực được quan tâm nhất. Phần còn lại này khác hẳn phần đã làm: nó cần nhóm dữ liệu theo khoảng thời gian và xếp hạng, nên cần cả biểu đồ ở giao diện lẫn truy vấn tổng hợp nặng hơn |
 | S-02 | Xuất file `.ics` và email nhắc lịch tự động trước 24 giờ / 1 giờ |
 | S-03 | Người dùng báo cáo tài khoản hoặc đánh giá không phù hợp để Admin xử lý |
 | S-04 | Nhật ký hoạt động của Admin (audit log) |

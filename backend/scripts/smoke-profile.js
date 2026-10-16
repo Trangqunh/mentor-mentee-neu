@@ -43,6 +43,46 @@ async function call(method, path, body) {
   return { status: res.status, body: json };
 }
 
+const CATALOG_LABELS = {
+  fields: 'Linh vuc',
+  skills: 'Ky nang',
+  majors: 'Chuyen nganh',
+};
+
+/**
+ * Danh mục đang sử dụng, đọc trực tiếp từ database.
+ *
+ * Dùng ĐÚNG điều kiện và ĐÚNG thứ tự mà `GET /catalog` dùng
+ * (`is_active = true`, sắp theo `sort_order` rồi `name`) — xem
+ * `src/catalog/catalog.controller.ts`. Hai bên cùng truy vấn một database nên
+ * cùng quy tắc so sánh chuỗi, không lo lệch do collation.
+ */
+async function expectedCatalog() {
+  const c = new Client({ connectionString: process.env.DATABASE_URL });
+  await c.connect();
+  try {
+    // Chạy tuần tự, KHÔNG Promise.all: một `Client` của pg chỉ xử lý được một
+    // câu lệnh tại một thời điểm. Gửi song song trên cùng client sẽ bị cảnh báo
+    // và sẽ thành lỗi thật ở pg 9.
+    const names = async (table) => {
+      const r = await c.query(
+        `select name from ${table}
+          where is_active = true
+          order by sort_order asc, name asc`,
+      );
+      return r.rows.map((x) => x.name);
+    };
+
+    return {
+      fields: await names('fields'),
+      skills: await names('skills'),
+      majors: await names('majors'),
+    };
+  } finally {
+    await c.end();
+  }
+}
+
 async function cleanup() {
   const c = new Client({ connectionString: process.env.DATABASE_URL });
   await c.connect();
@@ -57,17 +97,38 @@ async function cleanup() {
   console.log(`=== Kiem thu danh muc va ho so Mentee ===\n${BASE}\n`);
 
   // --- Danh mục ------------------------------------------------------------
+  //
+  // KHONG khang dinh cung so luong muc (truoc day la 20/25/20).
+  //
+  // Danh muc la du lieu Admin duoc phep them, sua va ngung su dung (A-07,
+  // BR-18, BR-19) — do la chu dich cua thiet ke, khong phai le. Mot assertion
+  // ghi cung con so se do ngay khi Admin lam dung quyen cua minh, roi nguoi doc
+  // ket qua lai tuong he thong hong. Dem chinh xac mot con so tren du lieu co
+  // the sua duoc la assertion sai ve ban chat.
+  //
+  // Thay vao do doi chieu voi chinh database, dung dieu kien va dung thu tu ma
+  // endpoint su dung. Cach nay dung voi moi so luong, va con kiem duoc nhieu
+  // hon mot phep dem: no bat duoc ca truong hop endpoint tra ve thieu muc, tra
+  // ve lan muc da ngung dung (vi pham BR-19), hoac sap xep sai.
   console.log('M-05 Danh muc');
   let r = await call('GET', '/catalog');
   check('doc duoc danh muc khi CHUA dang nhap (cong khai)', r.status === 200);
-  check('co 20 linh vuc', r.body?.fields?.length === 20, `${r.body?.fields?.length}`);
-  check('co 25 ky nang', r.body?.skills?.length === 25, `${r.body?.skills?.length}`);
-  check('co 20 chuyen nganh', r.body?.majors?.length === 20, `${r.body?.majors?.length}`);
-  check(
-    'sap xep theo sortOrder, muc dau la "Dinh huong nghe nghiep"',
-    r.body?.fields?.[0]?.name === 'Định hướng nghề nghiệp',
-    r.body?.fields?.[0]?.name,
-  );
+
+  const expected = await expectedCatalog();
+  for (const kind of ['fields', 'skills', 'majors']) {
+    const got = (r.body?.[kind] ?? []).map((x) => x.name);
+
+    // Kiem khong rong de mot database trong khong lang le di qua bai kiem
+    check(`${CATALOG_LABELS[kind]}: khong rong`, got.length > 0, `${got.length} muc`);
+
+    check(
+      `${CATALOG_LABELS[kind]}: dung cac muc dang su dung va dung thu tu (BR-19)`,
+      got.length === expected[kind].length &&
+        got.every((name, i) => name === expected[kind][i]),
+      `endpoint tra ve ${got.length} muc, database co ${expected[kind].length} muc dang dung`,
+    );
+  }
+
   const catalog = r.body;
 
   // --- Chưa đăng nhập thì không xem được hồ sơ -----------------------------

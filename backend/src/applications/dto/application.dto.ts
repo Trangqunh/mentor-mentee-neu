@@ -13,10 +13,11 @@ import { ApplicationStatus } from '../../generated/prisma/enums';
 import {
   MOTIVATION_MAX,
   MOTIVATION_MIN,
-  REAPPLY_AFTER_DAYS,
+  REAPPLY_AFTER_HOURS,
 } from '../application-rules';
 
-export const APPLICATIONS_PAGE_SIZE = 10;
+/** BR-80 · Mọi danh sách trong hệ thống phân trang 20 bản ghi mỗi trang */
+export const APPLICATIONS_PAGE_SIZE = 20;
 
 // ---------------------------------------------------------------------------
 // Dữ liệu gửi lên
@@ -47,7 +48,7 @@ export class RejectApplicationDto {
   @ApiProperty({
     description:
       `Lý do từ chối, bắt buộc (BR-67). Được gửi cho người nộp đơn kèm mốc ` +
-      `được nộp lại sau ${REAPPLY_AFTER_DAYS} ngày`,
+      `được nộp lại sau ${REAPPLY_AFTER_HOURS} giờ`,
     example:
       'Phần giới thiệu còn chung chung, bạn bổ sung thêm kinh nghiệm cụ thể rồi nộp lại nhé.',
   })
@@ -112,7 +113,7 @@ export class ApplicationDto {
 
   @ApiProperty({
     nullable: true,
-    description: `Mốc được nộp đơn lại, ${REAPPLY_AFTER_DAYS} ngày sau khi bị từ chối (BR-67)`,
+    description: `Mốc được nộp đơn lại, ${REAPPLY_AFTER_HOURS} giờ sau khi bị từ chối (BR-67)`,
   })
   canReapplyAt!: string | null;
 }

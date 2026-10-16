@@ -7,22 +7,65 @@ import { Button } from '@/components/ui/button';
 import { formatDate } from '@/features/mentors/labels';
 import { api, type MentorDetail, type PublicReview } from '@/lib/api';
 
-/** Dãy 5 ngôi sao, tô vàng theo số điểm */
-export function Stars({ value, size = 'sm' }: { value: number; size?: 'sm' | 'lg' }) {
+/**
+ * Dãy 5 ngôi sao, tô vàng theo số điểm.
+ *
+ * Nhận điểm thật (có thể là số thập phân như 4.43) và tô đúng tỷ lệ đó bằng cách
+ * phủ một dãy sao vàng đã cắt bớt bề ngang lên dãy sao xám. Không làm tròn lên
+ * sao nguyên: mentor 4.5 mà hiện 5 sao đầy là nói quá điểm thực tế. Nhãn đọc cho
+ * trình đọc màn hình cũng là điểm thật, không phải điểm đã làm tròn.
+ */
+export function Stars({
+  value,
+  size = 'sm',
+}: {
+  value: number;
+  size?: 'sm' | 'lg';
+}) {
   const cls = size === 'lg' ? 'size-5' : 'size-4';
+
+  // Bề rộng phần tô phải tính theo từng ngôi sao, không phải theo tỷ lệ value/5
+  // của cả dãy: giữa các sao có khoảng hở, nên lấy 20% bề rộng dãy cho 1 sao sẽ
+  // ăn lấn sang sao thứ hai. Đây là lý do phải biết kích thước thật: size-4 là
+  // 1rem, size-5 là 1.25rem, gap-0.5 là 0.125rem.
+  const starRem = size === 'lg' ? 1.25 : 1;
+  const gapRem = 0.125;
+  const clamped = Math.min(5, Math.max(0, value));
+  const full = Math.floor(clamped);
+  const fraction = clamped - full;
+  const totalRem = 5 * starRem + 4 * gapRem;
+  const filledRem = Math.min(
+    totalRem,
+    full * (starRem + gapRem) + fraction * starRem,
+  );
+
+  const row = (filled: boolean) =>
+    [1, 2, 3, 4, 5].map((i) => (
+      <Star
+        key={i}
+        className={
+          filled
+            ? `${cls} shrink-0 fill-accent-500 text-accent-500`
+            : `${cls} shrink-0 text-gray-300`
+        }
+        aria-hidden
+      />
+    ));
+
   return (
-    <span className="flex gap-0.5" aria-label={`${value} trên 5 sao`}>
-      {[1, 2, 3, 4, 5].map((i) => (
-        <Star
-          key={i}
-          className={
-            i <= value
-              ? `${cls} fill-accent-500 text-accent-500`
-              : `${cls} text-gray-300`
-          }
-          aria-hidden
-        />
-      ))}
+    <span
+      className="relative inline-flex"
+      role="img"
+      aria-label={`${Number.isInteger(value) ? value : value.toFixed(1)} trên 5 sao`}
+    >
+      <span className="flex gap-0.5">{row(false)}</span>
+      <span
+        className="absolute inset-y-0 left-0 flex shrink-0 overflow-hidden"
+        style={{ width: `${filledRem}rem` }}
+        aria-hidden
+      >
+        <span className="flex shrink-0 gap-0.5">{row(true)}</span>
+      </span>
     </span>
   );
 }

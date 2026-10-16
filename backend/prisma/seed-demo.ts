@@ -812,7 +812,7 @@ export async function seedDemoData(prisma: PrismaClient): Promise<void> {
   // --- Buổi mentoring đã hoàn thành và đánh giá ----------------------------
   //
   // Chỉ tạo buổi trong QUÁ KHỨ ở trạng thái COMPLETED. Ràng buộc EXCLUDE chỉ áp
-  // cho PENDING / CONFIRMED / RESCHEDULE_PROPOSED nên các buổi này không xung đột.
+  // cho PENDING / CONFIRMED nên các buổi này không xung đột.
   //
   // Số đánh giá được chia có chủ ý: vài mentor nhiều đánh giá, hai mentor dưới 3
   // đánh giá để thấy quy tắc BR-23 (chưa đủ 3 thì không công bố điểm), và hai

@@ -13,7 +13,6 @@ type Tone = 'neutral' | 'blue' | 'yellow' | 'green' | 'red';
 export const SESSION_STATUS_LABELS: Record<SessionStatus, string> = {
   PENDING: 'Chờ Mentor xác nhận',
   CONFIRMED: 'Đã xác nhận',
-  RESCHEDULE_PROPOSED: 'Mentor đề xuất giờ khác',
   COMPLETED: 'Đã hoàn thành',
   CANCELLED: 'Đã hủy',
   REJECTED: 'Mentor không nhận',
@@ -24,7 +23,6 @@ export const SESSION_STATUS_LABELS: Record<SessionStatus, string> = {
 export const SESSION_STATUS_TONES: Record<SessionStatus, Tone> = {
   PENDING: 'yellow',
   CONFIRMED: 'green',
-  RESCHEDULE_PROPOSED: 'yellow',
   COMPLETED: 'blue',
   CANCELLED: 'neutral',
   REJECTED: 'red',

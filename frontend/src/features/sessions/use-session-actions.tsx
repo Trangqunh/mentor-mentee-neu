@@ -133,7 +133,11 @@ export function useSessionActions(onDone: () => void | Promise<void>): {
           onSubmit={(reason) =>
             void run(
               () => api.cancelSession(target!.id, reason),
-              `Đã hủy buổi hẹn. ${name} sẽ nhận được thông báo kèm lý do.`,
+              // BR-48b · Hủy sát giờ thì nói rõ là đã được ghi nhận, để người
+              // dùng không bất ngờ khi thấy nhãn đó xuất hiện trong lịch sử
+              target!.cancelKind === 'LATE'
+                ? `Đã hủy buổi hẹn và thông báo cho ${name}. Lượt hủy này được ghi nhận là hủy sát giờ.`
+                : `Đã hủy buổi hẹn. ${name} sẽ nhận được thông báo kèm lý do.`,
             )
           }
         />

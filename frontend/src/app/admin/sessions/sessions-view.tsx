@@ -1,6 +1,7 @@
 'use client';
 
 import { CalendarX2, Clock, MapPin, Video } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -15,6 +16,7 @@ import {
   ReasonDialog,
 } from '@/features/admin/admin-ui';
 import { useAdminData } from '@/features/admin/use-admin-data';
+import { useInitialFilter } from '@/features/admin/use-initial-filter';
 import { useAuth } from '@/features/auth/auth-context';
 import {
   SESSION_STATUS_LABELS,
@@ -49,7 +51,12 @@ export function AdminSessionsView() {
   const { user: me } = useAuth();
   const isAdmin = me?.roles.includes('ADMIN') ?? false;
 
-  const [status, setStatus] = useState<SessionStatus | ''>('');
+  // A-01 dẫn sang đây kèm ?status=PENDING khi bấm vào số buổi chờ xác nhận
+  const initial = useInitialFilter();
+
+  const [status, setStatus] = useState<SessionStatus | ''>(() =>
+    initial.oneOf('status', STATUS_ORDER),
+  );
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [page, setPage] = useState(1);
@@ -98,12 +105,10 @@ export function AdminSessionsView() {
 
   return (
     <AdminShell
-      code="A-06"
       title="Theo dõi buổi mentoring"
       subtitle="Xem toàn bộ buổi hẹn trên hệ thống và hủy khi có vi phạm."
       loading={loading}
       onReload={reload}
-      wide
       toolbar={
         <FilterBar>
           <div className="sm:w-52">
@@ -223,7 +228,8 @@ export function AdminSessionsView() {
           placeholder="Ví dụ: Hai bên đã hẹn nhau ngoài hệ thống và yêu cầu này là trùng lặp."
           warning={
             <>
-              BR-72 · Admin hủy được <strong>không cần điều kiện còn 24 giờ</strong>{' '}
+              Quản trị viên hủy được{' '}
+              <strong>không cần điều kiện còn 24 giờ</strong>{' '}
               như khi hai bên tự hủy — vi phạm có thể bị phát hiện sát giờ hẹn. Lý
               do sẽ được gửi cho <strong>cả Mentor và Mentee</strong>. Hủy rồi thì
               không phục hồi được, hai bên phải đặt lại.
@@ -284,8 +290,20 @@ function SessionRow({
           </div>
 
           <p className="mt-1 text-sm text-gray-600">
-            Mentor <strong className="text-gray-900">{session.mentorName}</strong> ·
-            Mentee <strong className="text-gray-900">{session.menteeName}</strong>
+            Mentor{' '}
+            <Link
+              href={`/mentors/${session.mentorId}`}
+              className="font-semibold text-gray-900 hover:text-neu-700 hover:underline"
+            >
+              {session.mentorName}
+            </Link>{' '}
+            · Mentee{' '}
+            <Link
+              href={`/mentees/${session.menteeId}`}
+              className="font-semibold text-gray-900 hover:text-neu-700 hover:underline"
+            >
+              {session.menteeName}
+            </Link>
           </p>
 
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">

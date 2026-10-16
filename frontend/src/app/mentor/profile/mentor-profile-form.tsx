@@ -1,11 +1,11 @@
 'use client';
 
-import { Check, Loader2, Star, X } from 'lucide-react';
+import { ArrowRight, Check, Loader2, Star, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Avatar } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
+import { Button, ButtonLink } from '@/components/ui/button';
 import { Badge, Card } from '@/components/ui/card';
 import {
   ChipSelect,
@@ -21,6 +21,8 @@ import {
   type MentorProfile,
   type MentorType,
 } from '@/lib/api';
+import { MIN_REVIEWS_TO_PUBLISH_RATING } from '@/features/mentors/labels';
+import { formatDateTime } from '@/lib/utils';
 import { ExperienceList } from './experience-list';
 import { TopicList } from './topic-list';
 
@@ -179,6 +181,61 @@ export function MentorProfileForm() {
         <Badge tone={status.tone}>{status.label}</Badge>
       </div>
 
+      {/* Lý do bị tạm ngưng hoặc bị thu hồi (BR-71, BR-74).
+
+          Trước đây chỗ này chỉ có cái Badge ở trên: Mentor bị tạm ngưng thấy
+          chữ "Tạm ngưng" và hết. Backend vẫn lưu lý do đầy đủ nhưng chỉ trả nó
+          về cho API quản trị, nên người bị áp dụng không có đường nào biết mình
+          bị gì — hồ sơ cứ thế biến khỏi tìm kiếm.
+
+          Đó là lỗ hổng trong chính lập luận của QĐ-12. Nguyên tắc "Admin không
+          sửa nội dung của người khác, Admin tạm ngưng kèm lý do để người ta tự
+          sửa" chỉ đúng khi nửa sau thật sự xảy ra.
+
+          Backend đã lọc theo trạng thái nên ở đây chỉ cần kiểm có lý do hay
+          không, không kiểm lại `profile.status` lần thứ hai. */}
+      {profile.statusReason && (
+        <Alert
+          tone={profile.status === 'REVOKED' ? 'error' : 'warning'}
+          className="mt-6"
+          title={
+            profile.status === 'REVOKED'
+              ? 'Vai trò Mentor của bạn đã bị thu hồi'
+              : 'Hồ sơ Mentor của bạn đang bị tạm ngưng'
+          }
+        >
+          <p>
+            <span className="font-medium">Lý do:</span> {profile.statusReason}
+          </p>
+
+          {profile.statusChangedAt && (
+            <p className="text-[13px] opacity-80">
+              Quản trị viên thực hiện lúc{' '}
+              {formatDateTime(profile.statusChangedAt)}.
+            </p>
+          )}
+
+          {/* Hai trạng thái cần hai hướng xử lý khác nhau, nên không viết chung
+              một câu. Tạm ngưng thì còn đường quay lại; thu hồi là trạng thái
+              cuối, nói "hãy sửa hồ sơ" ở đó là dẫn người ta đi vô ích. */}
+          {profile.status === 'REVOKED' ? (
+            <p>
+              Đây là trạng thái cuối và không tự quay lại được. Tài khoản của bạn
+              vẫn hoạt động bình thường với vai trò Mentee, bạn vẫn đặt lịch với
+              Mentor khác được.
+            </p>
+          ) : (
+            <p>
+              Trong thời gian này hồ sơ của bạn không hiện trong tìm kiếm và
+              không nhận yêu cầu mới, nhưng{' '}
+              <strong>các buổi đã xác nhận vẫn giữ nguyên</strong> — bạn vẫn cần
+              tham gia đúng hẹn. Hãy sửa phần hồ sơ được nêu trong lý do trên,
+              rồi liên hệ Quản trị viên để được xem xét kích hoạt lại.
+            </p>
+          )}
+        </Alert>
+      )}
+
       {/* Thẻ tổng quan */}
       <Card className="mt-6 p-6">
         <div className="flex items-center gap-4">
@@ -206,15 +263,19 @@ export function MentorProfileForm() {
               <span className="flex items-center gap-1">
                 <Star
                   className={
-                    profile.ratingAvg
+                    profile.ratingAvg !== null
                       ? 'size-4 fill-accent-500 text-accent-500'
                       : 'size-4 text-gray-300'
                   }
                   aria-hidden
                 />
-                {profile.ratingAvg
+                {/* Ba trạng thái khác nhau: đã công bố điểm, có đánh giá nhưng
+                    chưa đủ ngưỡng BR-23, và chưa ai đánh giá */}
+                {profile.ratingAvg !== null
                   ? `${profile.ratingAvg.toFixed(1)} · ${profile.ratingCount} đánh giá`
-                  : 'Chưa đủ đánh giá'}
+                  : profile.ratingCount > 0
+                    ? `${profile.ratingCount} đánh giá · chưa đủ ${MIN_REVIEWS_TO_PUBLISH_RATING} đánh giá để công bố điểm`
+                    : 'Chưa có đánh giá'}
               </span>
               <span>{profile.completedSessionCount} buổi đã hoàn thành</span>
             </div>
@@ -256,15 +317,56 @@ export function MentorProfileForm() {
           })}
         </ul>
 
+        {/* Đủ điều kiện thì đưa luôn đường sang bước tiếp theo.
+            Trước đây chỗ này chỉ nói "Bạn có thể gửi đơn" rồi để người dùng tự
+            đi tìm trang gửi đơn — mà checklist ở trang đó lại dẫn ngược về đây,
+            thành một chiều. Người khai xong hồ sơ không có cách nào biết phải
+            quay lại /become-mentor. */}
         {profile.eligibility.isComplete ? (
           <Alert tone="success" className="mt-5" title="Hồ sơ đã đủ điều kiện">
-            Bạn có thể gửi đơn đăng ký làm Mentor. Chức năng gửi đơn sẽ có ở tuần
-            3 theo kế hoạch.
+            {/* Nội dung đổi theo trạng thái hồ sơ: người chưa gửi đơn cần được
+                chỉ đường, người đang chờ xét thì không nên bị nhắc "gửi đơn"
+                lần nữa, còn người đã là Mentor thì không còn việc gì ở đây. */}
+            {profile.status === 'DRAFT' ? (
+              <>
+                <p>
+                  Bạn đã khai đủ {ELIGIBILITY_LABELS.length} điều kiện. Bước cuối
+                  là viết lý do muốn trở thành Mentor rồi gửi đơn cho Quản trị
+                  viên xét.
+                </p>
+                <ButtonLink href="/become-mentor" size="sm" className="mt-3">
+                  Tiếp tục gửi đơn đăng ký
+                  <ArrowRight className="size-4" aria-hidden />
+                </ButtonLink>
+              </>
+            ) : profile.status === 'PENDING' ? (
+              <>
+                <p>
+                  Đơn đăng ký của bạn đang chờ Quản trị viên xét. Bạn vẫn sửa
+                  được hồ sơ, nhưng Quản trị viên xét theo bản đã chụp lúc gửi
+                  đơn.
+                </p>
+                <ButtonLink
+                  href="/become-mentor"
+                  size="sm"
+                  variant="outline"
+                  className="mt-3"
+                >
+                  Xem trạng thái đơn
+                  <ArrowRight className="size-4" aria-hidden />
+                </ButtonLink>
+              </>
+            ) : (
+              <p>
+                Hồ sơ của bạn đủ điều kiện và đang hiển thị với Mentee.
+              </p>
+            )}
           </Alert>
         ) : (
           <p className="mt-5 text-sm text-gray-600">
             Hoàn thành đủ {ELIGIBILITY_LABELS.length} điều kiện trên để gửi đơn
-            đăng ký làm Mentor.
+            đăng ký làm Mentor. Còn thiếu{' '}
+            {ELIGIBILITY_LABELS.length - done} điều kiện.
           </p>
         )}
       </Card>

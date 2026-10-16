@@ -183,6 +183,7 @@ erDiagram
 | `reject_reason` | Lý do từ chối |
 | `cancel_reason` | Lý do hủy |
 | `cancelled_by_user_id` / `cancelled_by_role` | Người hủy / Vai trò người hủy |
+| `is_late_cancel` | Hủy sát giờ (dưới 24 giờ trước giờ hẹn) |
 | `completed_at` | Thời điểm hoàn thành |
 | `no_show_reason` | Lý do vắng mặt |
 | `mentor_private_note` | Ghi chú riêng của Mentor |
@@ -208,10 +209,10 @@ erDiagram
 | `ApplicationStatus` | PENDING / APPROVED / REJECTED | Chờ xét / Đã duyệt / Đã từ chối |
 | `SessionMode` | ONLINE / OFFLINE | Trực tuyến / Gặp tại trường |
 | `AcceptedMode` | ONLINE / OFFLINE / BOTH | Chỉ trực tuyến / Chỉ gặp trực tiếp / Cả hai |
-| `SessionStatus` | PENDING / CONFIRMED / ~~RESCHEDULE_PROPOSED~~ / COMPLETED / CANCELLED / REJECTED / EXPIRED / NO_SHOW | Chờ xác nhận / Đã xác nhận / ~~Đã đề xuất giờ khác~~ / Đã hoàn thành / Đã hủy / Đã từ chối / Đã hết hạn / Vắng mặt. `RESCHEDULE_PROPOSED` **không còn được dùng** sau khi cắt "đề xuất giờ khác" ngày 16/08; giá trị vẫn giữ trong enum để không phải viết migration chỉ để xóa nó |
+| `SessionStatus` | PENDING / CONFIRMED / COMPLETED / CANCELLED / REJECTED / EXPIRED / NO_SHOW | Chờ xác nhận / Đã xác nhận / Đã hoàn thành / Đã hủy / Đã từ chối / Đã hết hạn / Vắng mặt. Đúng 7 trạng thái của máy trạng thái ở mục 5.1 của `02-dac-ta-nghiep-vu.md`. Giá trị thứ tám `RESCHEDULE_PROPOSED` đã bị xóa khỏi enum ở bản 1.18 — xem nhật ký thay đổi |
 | `ActorRole` | MENTEE / MENTOR / ADMIN / SYSTEM | Mentee / Mentor / Quản trị viên / Hệ thống |
 | `AuthTokenType` | EMAIL_VERIFICATION / PASSWORD_RESET | Xác thực email / Đặt lại mật khẩu |
-| `NotificationType` | 7 giá trị | Xem mục 8 của `02-dac-ta-nghiep-vu.md` |
+| `NotificationType` | 6 giá trị | Xem mục 8 của `02-dac-ta-nghiep-vu.md`. Giá trị của N-04 đã xóa cùng bản 1.18 |
 
 ---
 
@@ -244,7 +245,7 @@ phải tồn tại trước khi Admin duyệt. Hai trạng thái thêm vào:
 - `PENDING` — đã gửi đơn, đang chờ Admin xét
 
 Hồ sơ ở `DRAFT` và `PENDING` **không** xuất hiện trong tìm kiếm (BR-20). Khi Admin từ chối
-đơn, hồ sơ quay về `DRAFT` để người dùng bổ sung và nộp lại sau 7 ngày — trạng thái
+đơn, hồ sơ quay về `DRAFT` để người dùng bổ sung và nộp lại sau 24 giờ — trạng thái
 `REJECTED` được ghi ở `mentor_applications`, không ghi ở hồ sơ.
 
 `mentor_profiles` cũng chứa toàn bộ **cấu hình nhận lịch**: thời lượng, hình thức, link họp
@@ -271,10 +272,14 @@ không phải chuyển đổi ở frontend.
 
 ### Nhóm 6 · Buổi hẹn
 
-`mentoring_sessions` là bảng lớn nhất (khoảng 30 cột) vì nó gộp **cả yêu cầu lẫn buổi hẹn**
+`mentoring_sessions` là bảng lớn nhất vì nó gộp **cả yêu cầu lẫn buổi hẹn**
 thành một thực thể, theo quyết định ở mục 5.1 của `02-dac-ta-nghiep-vu.md`. Các cột được
 nhóm theo từng chặng của vòng đời: nội dung yêu cầu → thời gian và hình thức → vết xác nhận
-→ vết từ chối → vết hết hạn → đề xuất giờ khác → vết hủy → kết thúc.
+→ vết từ chối → vết hết hạn → vết hủy → kết thúc.
+
+Bốn cột `proposal_*` của chặng "đề xuất giờ khác" đã bị xóa ở bản 1.18, cùng lúc với giá trị
+enum `RESCHEDULE_PROPOSED`. Chúng chưa từng mang giá trị nào kể từ khi nghiệp vụ này bị cắt
+ở bản 1.6.
 
 Phương án thay thế là tách thành `mentoring_requests` và `mentoring_sessions`. Đã cân nhắc
 và loại bỏ: hai bảng sẽ có quan hệ 1-1 bắt buộc, mọi truy vấn đều phải `JOIN`, và trạng thái
@@ -306,7 +311,7 @@ ALTER TABLE mentoring_sessions
   EXCLUDE USING gist (
     mentor_id WITH =,
     tstzrange(start_at, end_at) WITH &&
-  ) WHERE (status IN ('PENDING', 'CONFIRMED', 'RESCHEDULE_PROPOSED'));
+  ) WHERE (status IN ('PENDING', 'CONFIRMED'));
 
 -- Một mentee cũng không thể có hai buổi chồng giờ
 ALTER TABLE mentoring_sessions
@@ -314,7 +319,7 @@ ALTER TABLE mentoring_sessions
   EXCLUDE USING gist (
     mentee_id WITH =,
     tstzrange(start_at, end_at) WITH &&
-  ) WHERE (status IN ('PENDING', 'CONFIRMED', 'RESCHEDULE_PROPOSED'));
+  ) WHERE (status IN ('PENDING', 'CONFIRMED'));
 
 -- ---------------------------------------------------------------------------
 -- BR-36 · Hai mentee không giữ cùng một khung giờ của cùng một mentor
@@ -335,9 +340,18 @@ ALTER TABLE slot_holds
 ALTER TABLE reviews
   ADD CONSTRAINT rating_range CHECK (rating BETWEEN 1 AND 5);            -- BR-59
 
+-- BR-25 · Bội số của 15 phút, trong khoảng 30–120. Quy tắc thay cho danh sách:
+-- nới được phạm vi mà vẫn khai được thành một CHECK. Áp cho cả hai bảng, vì
+-- buổi hẹn lưu thời lượng riêng chứ không tham chiếu cấu hình mentor (BR-32b).
 ALTER TABLE mentor_profiles
-  ADD CONSTRAINT valid_duration
-  CHECK (session_duration_minutes IN (30, 45, 60));                      -- BR-25
+  ADD CONSTRAINT valid_session_duration
+  CHECK (session_duration_minutes BETWEEN 30 AND 120
+         AND session_duration_minutes % 15 = 0);                        -- BR-25
+
+ALTER TABLE mentoring_sessions
+  ADD CONSTRAINT valid_session_duration_minutes
+  CHECK (duration_minutes BETWEEN 30 AND 120
+         AND duration_minutes % 15 = 0);                                -- BR-25
 
 ALTER TABLE availability_rules
   ADD CONSTRAINT valid_weekday CHECK (weekday BETWEEN 0 AND 6),
@@ -361,6 +375,17 @@ ALTER TABLE mentor_experiences
 CREATE UNIQUE INDEX one_pending_application
   ON mentor_applications (user_id)
   WHERE status = 'PENDING';
+
+-- ---------------------------------------------------------------------------
+-- BR-51 · Bộ đếm hủy muộn 30 ngày của màn hình quản trị A-02
+--
+-- Index có điều kiện nên chỉ chứa các dòng hủy muộn — số đó rất nhỏ so với
+-- toàn bảng. Truy vấn lọc theo đúng ba yếu tố này: người hủy, mốc thời gian,
+-- và cờ hủy muộn.
+-- ---------------------------------------------------------------------------
+CREATE INDEX idx_sessions_late_cancel_by_user
+  ON mentoring_sessions (cancelled_by_user_id, cancelled_at)
+  WHERE is_late_cancel;
 ```
 
 **Cách xử lý khi ràng buộc bị vi phạm.** PostgreSQL trả về mã lỗi `23P01` cho vi phạm
@@ -529,17 +554,23 @@ Môi trường kiểm chứng: **PostgreSQL 18.4 trên Neon**, region `ap-southe
 
 ### 9.2 Kiểm thử hành vi của ràng buộc
 
-Script `backend/scripts/verify-constraints.js` chạy 13 phép thử trong một giao dịch rồi
+Script `backend/scripts/verify-constraints.js` chạy 19 phép thử trong một giao dịch rồi
 `ROLLBACK`, không để lại dữ liệu. Toàn bộ đều đúng như thiết kế:
 
 | Phép thử | Mong đợi | Mã lỗi thực tế |
 |---|---|---|
 | BR-37 · Mentor đã có buổi 12:00–13:00, đặt thêm 12:30–13:30 với mentee khác | Bị chặn | `23P01` ✅ |
 | BR-37 · Mentee đã có buổi 12:00–13:00, đặt thêm cùng giờ với **mentor khác** | Bị chặn | `23P01` ✅ |
-| BR-26 · Buổi kề sát 13:00–14:00 ngay sau buổi 12:00–13:00 | **Được phép** (không có buffer) | được phép ✅ |
+| BR-26 · Buổi kề sát 13:00–14:00 ngay sau buổi 12:00–13:00 | **Được phép** (database không chặn hai khoảng tiếp giáp) | được phép ✅ |
+| BR-26 · Khoảng nghỉ 7 phút (không phải bội số của 5) | Bị chặn | `23514` ✅ |
+| BR-26 · Khoảng nghỉ 35 phút (vượt trần 30) | Bị chặn | `23514` ✅ |
+| BR-26 · Khoảng nghỉ 15 phút | **Được phép** | được phép ✅ |
+| BR-26 · Khoảng nghỉ 0 phút (mặc định) | **Được phép** | được phép ✅ |
 | BR-50 · Buổi đã hủy không chặn buổi mới cùng khung giờ | **Được phép** | được phép ✅ |
 | BR-59 · Đánh giá 6 sao | Bị chặn | `23514` ✅ |
-| BR-25 · Thời lượng 90 phút | Bị chặn | `23514` ✅ |
+| BR-25 · Thời lượng 50 phút (không phải bội số của 15) | Bị chặn | `23514` ✅ |
+| BR-25 · Thời lượng 150 phút (vượt trần 120) | Bị chặn | `23514` ✅ |
+| BR-25 · Thời lượng 90 phút | **Được phép** | được phép ✅ |
 | BR-24 · Khung giờ 21:00 → 19:00 (ngược thứ tự) | Bị chặn | `23514` ✅ |
 | BR-24 · Thứ trong tuần = 9 | Bị chặn | `23514` ✅ |
 | BR-01 · Email trùng, khác chữ hoa/thường | Bị chặn | `23505` ✅ |
@@ -547,9 +578,11 @@ Script `backend/scripts/verify-constraints.js` chạy 13 phép thử trong một
 | BR-36 · Hai mentee giữ cùng khung giờ của một mentor | Bị chặn | `23P01` ✅ |
 | BR-64 · Hai đơn đăng ký Mentor cùng chờ xét | Bị chặn | `23505` ✅ |
 
-Hai phép thử "được phép" quan trọng không kém các phép thử "bị chặn": chúng chứng minh
+Các phép thử "được phép" quan trọng không kém các phép thử "bị chặn": chúng chứng minh
 ràng buộc **không chặn quá tay**. Nếu điều kiện `WHERE ("status" IN (...))` bị viết sai thì
 buổi đã hủy sẽ vẫn chiếm khung giờ vĩnh viễn — lỗi này rất khó phát hiện khi dùng tay.
+Tương tự với BR-25: không có ca "90 phút được phép" thì một ràng buộc viết quá chặt vẫn
+xanh hết bảng, vì mọi ca còn lại chỉ kiểm hướng "bị chặn".
 
 **Bảng mã lỗi backend phải xử lý:**
 

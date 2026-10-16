@@ -9,7 +9,11 @@ import { AuthService } from '../auth/auth.service';
 import { TokenService } from '../auth/token.service';
 import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { formatVnDateTime } from '../sessions/session-rules';
+import {
+  CANCEL_WARNING_THRESHOLD,
+  cancelWindowStart,
+  formatVnDateTime,
+} from '../sessions/session-rules';
 import {
   ADMIN_PAGE_SIZE,
   type AdminUserDto,
@@ -85,13 +89,51 @@ export class AdminUsersService {
       this.prisma.user.count({ where }),
     ]);
 
+    const lateCancels = await this.countLateCancels(rows.map((r) => r.id));
+
     return {
-      items: rows.map((row) => this.toDto(row, adminId)),
+      items: rows.map((row) =>
+        this.toDto(row, adminId, lateCancels.get(row.id) ?? 0),
+      ),
       total,
       page,
       pageSize: ADMIN_PAGE_SIZE,
       totalPages: Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE)),
     };
+  }
+
+  /**
+   * BR-51 · Đếm số lượt hủy muộn trong 30 ngày gần nhất của một nhóm người dùng.
+   *
+   * Đếm bằng một câu truy vấn cho cả trang thay vì một câu cho mỗi người, nên
+   * số lượt gọi database không tăng theo số dòng hiện ra.
+   *
+   * CHỈ tính hủy muộn (`isLateCancel`). Hủy sớm là việc bình thường của sắp xếp
+   * lịch — đếm nó vào đây thì người dùng cẩn thận, hủy trước cả tuần, cũng bị
+   * gắn cảnh báo như người bỏ buổi trước hai tiếng. Cũng không tính lượt hủy do
+   * Admin thực hiện (BR-70, BR-72): những lượt đó mang `cancelledByRole` là
+   * ADMIN và `isLateCancel` false, nên tự nằm ngoài.
+   */
+  private async countLateCancels(
+    userIds: string[],
+  ): Promise<Map<string, number>> {
+    if (userIds.length === 0) return new Map();
+
+    const grouped = await this.prisma.mentoringSession.groupBy({
+      by: ['cancelledByUserId'],
+      where: {
+        cancelledByUserId: { in: userIds },
+        isLateCancel: true,
+        cancelledAt: { gte: cancelWindowStart() },
+      },
+      _count: { _all: true },
+    });
+
+    return new Map(
+      grouped
+        .filter((g) => g.cancelledByUserId !== null)
+        .map((g) => [g.cancelledByUserId!, g._count._all]),
+    );
   }
 
   /**
@@ -207,8 +249,10 @@ export class AdminUsersService {
     // mỗi lượt gọi nên người bị khóa cũng không dùng được gì.
     await this.tokens.revokeAllRefreshTokens(userId);
 
+    const lateCancels = await this.countLateCancels([userId]);
+
     return {
-      user: this.toDto(result.updated, adminId),
+      user: this.toDto(result.updated, adminId, lateCancels.get(userId) ?? 0),
       cancelledSessions: result.cancelledSessions,
     };
   }
@@ -238,7 +282,9 @@ export class AdminUsersService {
       select: USER_SELECT,
     });
 
-    return this.toDto(updated, adminId);
+    const lateCancels = await this.countLateCancels([userId]);
+
+    return this.toDto(updated, adminId, lateCancels.get(userId) ?? 0);
   }
 
   /**
@@ -280,7 +326,16 @@ export class AdminUsersService {
     return user;
   }
 
-  private toDto(row: UserRow, adminId: string): AdminUserDto {
+  /**
+   * `lateCancelCount30d` được truyền vào chứ không tự truy vấn ở đây, vì hàm
+   * này chạy một lần cho mỗi dòng của trang. Để nó tự đếm thì một trang 20 người
+   * thành 20 lượt gọi database.
+   */
+  private toDto(
+    row: UserRow,
+    adminId: string,
+    lateCancelCount30d: number,
+  ): AdminUserDto {
     return {
       id: row.id,
       email: row.email,
@@ -296,6 +351,8 @@ export class AdminUsersService {
       menteeSessionCount: row._count.menteeSessions,
       mentorSessionCount: row._count.mentorSessions,
       mentorStatus: row.mentorProfile?.status ?? null,
+      lateCancelCount30d,
+      hasLateCancelWarning: lateCancelCount30d >= CANCEL_WARNING_THRESHOLD,
       isSelf: row.id === adminId,
     };
   }

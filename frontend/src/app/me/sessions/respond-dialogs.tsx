@@ -34,6 +34,23 @@ function When({ session }: { session: SessionItem }) {
  * backend sẽ tự lấy mặc định nếu Mentor không nhập (BR-47) — không cần gọi thêm
  * một lượt API chỉ để lấy hai chuỗi.
  */
+/**
+ * Gợi ý cho ô ghi chú Mentor gửi kèm khi xác nhận buổi hẹn.
+ *
+ * NGUYÊN TẮC CHỌN VÍ DỤ: chỉ gợi ý những việc Mentee làm được BẰNG chính hệ
+ * thống này, hoặc không cần hệ thống nào cả.
+ *
+ * Bản trước ghi "Em gửi trước CV cho anh xem nhé". Câu đó không thực hiện được:
+ * hệ thống không có chức năng gửi tệp, và Mentee cũng không thấy email của
+ * Mentor nên không có kênh nào để gửi. Một lời nhắc mà người nhận không có cách
+ * nào làm theo thì tệ hơn là không gợi ý gì.
+ *
+ * Ví dụ hiện tại — chuẩn bị sẵn câu hỏi — không cần chức năng nào cả, và đúng
+ * là việc hữu ích nhất Mentee có thể làm trước buổi hẹn.
+ */
+const NOTE_PLACEHOLDER =
+  'Ví dụ: Em chuẩn bị trước 2–3 câu muốn hỏi để buổi mình đi vào trọng tâm nhé.';
+
 export function ConfirmDialog({
   session,
   busy,
@@ -133,7 +150,7 @@ export function ConfirmDialog({
               value={note}
               maxLength={REASON_MAX}
               className="min-h-20"
-              placeholder="Ví dụ: Em gửi trước CV cho anh xem nhé."
+              placeholder={NOTE_PLACEHOLDER}
               onChange={(e) => setNote(e.target.value)}
             />
           )}

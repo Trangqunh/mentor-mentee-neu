@@ -1,13 +1,7 @@
-import type { Metadata } from 'next';
-import { RequireAuth } from '@/features/auth/require-auth';
 import { AdminHome } from './admin-home';
 
-export const metadata: Metadata = { title: 'Khu vực quản trị' };
-
+// Tiêu đề lấy mặc định từ `app/admin/layout.tsx` ("Khu vực quản trị"), và yêu
+// cầu đăng nhập cùng phép kiểm vai trò cũng nằm ở đó.
 export default function AdminPage() {
-  return (
-    <RequireAuth>
-      <AdminHome />
-    </RequireAuth>
-  );
+  return <AdminHome />;
 }

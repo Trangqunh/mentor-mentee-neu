@@ -46,7 +46,7 @@ export function SlotPreview({ days }: { days: SlotDay[] }) {
                       ? 'Mentee đặt được buổi này'
                       : slot.reason === 'BOOKED'
                         ? 'Đã có người đặt'
-                        : 'Cách hiện tại dưới 12 giờ nên không nhận đặt (BR-28)'
+                        : 'Cách hiện tại dưới 12 giờ nên không nhận đặt'
                   }
                   className={
                     slot.available
@@ -64,7 +64,7 @@ export function SlotPreview({ days }: { days: SlotDay[] }) {
 
       <p className="text-xs text-gray-500">
         Buổi bị gạch mờ là buổi đã có người đặt, hoặc cách hiện tại dưới 12 giờ
-        nên hệ thống không nhận đặt nữa (BR-28).
+        nên hệ thống không nhận đặt nữa.
       </p>
     </div>
   );

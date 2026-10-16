@@ -152,8 +152,18 @@ export class MentorCardDto {
   @ApiProperty({ type: CatalogItemDto, nullable: true })
   major!: CatalogItemDto | null;
   @ApiProperty() yearsExperience!: number;
-  @ApiProperty({ type: CatalogItemDto, isArray: true })
+  @ApiProperty({
+    type: CatalogItemDto,
+    isArray: true,
+    description: 'Tối đa 3 lĩnh vực để hiển thị trên thẻ (M-06)',
+  })
   fields!: CatalogItemDto[];
+
+  @ApiProperty({
+    description:
+      'Tổng số lĩnh vực mentor đăng ký, dùng để hiện nhãn "+N" khi nhiều hơn số lĩnh vực trả về',
+  })
+  fieldCount!: number;
 
   @ApiProperty({
     nullable: true,

@@ -1,7 +1,15 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type { Prisma } from '../generated/prisma/client';
+import type { Role } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
 import type {
   MenteeProfileDto,
+  MenteeProfileForViewerDto,
   UpdateMenteeProfileDto,
 } from './dto/mentee-profile.dto';
 
@@ -16,6 +24,35 @@ const COMPLETENESS_WEIGHTS = {
   skills: 10,
 } as const;
 
+/**
+ * Các cột cần lấy cho hồ sơ Mentee. Khai một lần rồi dùng cho cả lượt chính chủ
+ * xem và lượt người khác xem, để hai chỗ không bao giờ đọc lệch nhau.
+ *
+ * Việc giới hạn trường nào được trả ra nằm ở tầng DTO, không nằm ở đây.
+ */
+const MENTEE_SELECT = {
+  id: true,
+  email: true,
+  fullName: true,
+  avatarUrl: true,
+  emailVerifiedAt: true,
+  createdAt: true,
+  roles: { select: { role: true } },
+  menteeProfile: {
+    select: {
+      cohortYear: true,
+      bio: true,
+      goals: true,
+      completedSessionCount: true,
+      major: { select: { id: true, name: true } },
+      interests: {
+        select: { field: { select: { id: true, name: true } } },
+      },
+      skills: { select: { skill: { select: { id: true, name: true } } } },
+    },
+  },
+} satisfies Prisma.UserSelect;
+
 @Injectable()
 export class MenteeProfileService {
   constructor(private readonly prisma: PrismaService) {}
@@ -23,27 +60,7 @@ export class MenteeProfileService {
   async get(userId: string): Promise<MenteeProfileDto> {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
-      select: {
-        id: true,
-        email: true,
-        fullName: true,
-        avatarUrl: true,
-        emailVerifiedAt: true,
-        roles: { select: { role: true } },
-        menteeProfile: {
-          select: {
-            cohortYear: true,
-            bio: true,
-            goals: true,
-            completedSessionCount: true,
-            major: { select: { id: true, name: true } },
-            interests: {
-              select: { field: { select: { id: true, name: true } } },
-            },
-            skills: { select: { skill: { select: { id: true, name: true } } } },
-          },
-        },
-      },
+      select: MENTEE_SELECT,
     });
 
     const profile = user.menteeProfile;
@@ -74,6 +91,76 @@ export class MenteeProfileService {
         interestCount: interests.length,
         skillCount: skills.length,
       }),
+    };
+  }
+
+  /**
+   * BR-13b · Hồ sơ Mentee khi người khác xem (UC-06b).
+   *
+   * AI ĐƯỢC XEM, và vì sao:
+   *
+   *  - **Quản trị viên**: xem được bất kỳ ai, chỉ đọc. Đây là công cụ giám sát —
+   *    khi xử lý một báo cáo hay một buổi hẹn có vấn đề thì cần biết hai bên là
+   *    ai. Theo QĐ-12 và BR-73, Admin chỉ ĐỌC, không có đường nào sửa hồ sơ.
+   *  - **Mentor đã có buổi hẹn với Mentee này**: xem được, kể cả khi buổi còn ở
+   *    trạng thái Chờ xác nhận. Đó chính là lúc Mentor cần thông tin nhất: họ
+   *    đang quyết định có nhận buổi hay không, nên cần biết người gửi yêu cầu
+   *    đang học ngành gì, khóa nào, mục tiêu ra sao.
+   *
+   * Người khác đều nhận 403. Hồ sơ Mentee KHÔNG công khai như hồ sơ Mentor —
+   * Mentor công khai hồ sơ là để được tìm thấy, còn Mentee thì không.
+   *
+   * Phép kiểm "đã đặt lịch với mình" dựa trên sự TỒN TẠI của buổi hẹn, không
+   * phụ thuộc trạng thái. Buổi đã bị hủy hay từ chối vẫn tính: hai người đó đã
+   * từng có liên hệ thật, và Mentor vẫn có thể cần tra lại để giải thích với
+   * Quản trị viên.
+   */
+  async getForViewer(
+    viewer: { id: string; roles: Role[] },
+    menteeId: string,
+  ): Promise<MenteeProfileForViewerDto> {
+    const isAdmin = viewer.roles.includes('ADMIN');
+
+    // Đếm số buổi giữa hai người. Dùng cho cả việc phân quyền và cho con số
+    // hiện trên giao diện, nên chỉ một lượt truy vấn.
+    const sessionCountWithViewer = isAdmin
+      ? 0
+      : await this.prisma.mentoringSession.count({
+          where: { mentorId: viewer.id, menteeId },
+        });
+
+    if (!isAdmin && sessionCountWithViewer === 0) {
+      throw new ForbiddenException(
+        'Bạn chỉ xem được hồ sơ của Mentee đã đặt lịch với bạn.',
+      );
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: menteeId },
+      select: MENTEE_SELECT,
+    });
+
+    if (!user) {
+      throw new NotFoundException('Không tìm thấy người dùng này.');
+    }
+
+    const profile = user.menteeProfile;
+
+    return {
+      id: user.id,
+      fullName: user.fullName,
+      avatarUrl: user.avatarUrl,
+      email: user.email,
+      cohortYear: profile?.cohortYear ?? null,
+      major: profile?.major ?? null,
+      bio: profile?.bio ?? null,
+      goals: profile?.goals ?? null,
+      interests: (profile?.interests ?? []).map((i) => i.field),
+      skills: (profile?.skills ?? []).map((s) => s.skill),
+      completedSessionCount: profile?.completedSessionCount ?? 0,
+      joinedAt: user.createdAt.toISOString(),
+      viewerRelation: isAdmin ? 'ADMIN' : 'MENTOR',
+      sessionCountWithViewer,
     };
   }
 

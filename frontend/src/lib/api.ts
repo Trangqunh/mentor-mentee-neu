@@ -65,6 +65,33 @@ export interface MenteeProfile extends ApiUser {
   completeness: number;
 }
 
+/**
+ * Hồ sơ Mentee khi người khác xem (UC-06b, BR-13b).
+ *
+ * Khác `MenteeProfile` ở ba điểm: có `email` để liên lạc trực tiếp, không có
+ * `completeness` (lời nhắc chỉ dành cho chính chủ), và có thêm bối cảnh về
+ * quan hệ giữa người xem với Mentee này.
+ */
+export interface MenteeProfileForViewer {
+  id: string;
+  fullName: string;
+  avatarUrl: string | null;
+  /** BR-13b · Chỉ Mentor đã có buổi hẹn, hoặc Quản trị viên, nhận được */
+  email: string;
+  cohortYear: number | null;
+  major: CatalogItem | null;
+  bio: string | null;
+  goals: string | null;
+  interests: CatalogItem[];
+  skills: CatalogItem[];
+  completedSessionCount: number;
+  joinedAt: string;
+  /** Người xem đang xem với tư cách gì */
+  viewerRelation: 'MENTOR' | 'ADMIN';
+  /** Số buổi giữa Mentee này và Mentor đang xem. 0 khi người xem là Admin */
+  sessionCountWithViewer: number;
+}
+
 export interface UpdateMenteeProfileInput {
   fullName?: string;
   cohortYear?: number | null;
@@ -127,6 +154,13 @@ export interface MentorEligibility {
 export interface MentorProfile {
   exists: boolean;
   status: MentorStatus;
+  /**
+   * Lý do bị tạm ngưng hoặc bị thu hồi vai trò Mentor (BR-71, BR-74).
+   * Chỉ có giá trị khi `status` là SUSPENDED hoặc REVOKED — backend tự lọc,
+   * nên giao diện không cần kiểm trạng thái trước khi hiện.
+   */
+  statusReason: string | null;
+  statusChangedAt: string | null;
   fullName: string;
   avatarUrl: string | null;
   mentorType: MentorType | null;
@@ -220,6 +254,8 @@ export interface Availability {
   hasMentorProfile: boolean;
   status: MentorStatus;
   sessionDurationMinutes: number;
+  /** BR-26 · Nghỉ giữa hai buổi liền nhau. 0 = các buổi kề sát nhau */
+  bufferMinutes: number;
   acceptedMode: AcceptedMode;
   defaultMeetingUrl: string | null;
   defaultLocation: string | null;
@@ -235,6 +271,7 @@ export interface Availability {
 
 export interface UpdateAvailabilityConfigInput {
   sessionDurationMinutes?: number;
+  bufferMinutes?: number;
   acceptedMode?: AcceptedMode;
   defaultMeetingUrl?: string | null;
   defaultLocation?: string | null;
@@ -264,7 +301,10 @@ export interface MentorCard {
   company: string | null;
   major: CatalogItem | null;
   yearsExperience: number;
+  /** Tối đa 3 lĩnh vực, dùng để hiển thị trên thẻ */
   fields: CatalogItem[];
+  /** Tổng số lĩnh vực mentor đăng ký, dùng để tính nhãn "+N" */
+  fieldCount: number;
   /** null khi chưa đủ 3 đánh giá (BR-23) */
   ratingAvg: number | null;
   ratingCount: number;
@@ -406,10 +446,10 @@ export interface BookedSession {
 
 // --- Lịch hẹn của tôi (M-10, M-11) -----------------------------------------
 
+/** Bảy trạng thái của vòng đời buổi mentoring (mục 5.1 của đặc tả nghiệp vụ) */
 export type SessionStatus =
   | 'PENDING'
   | 'CONFIRMED'
-  | 'RESCHEDULE_PROPOSED'
   | 'COMPLETED'
   | 'CANCELLED'
   | 'REJECTED'
@@ -435,6 +475,15 @@ export interface SessionParty {
   majorName: string | null;
 }
 
+/**
+ * Hai loại hủy do hai bên tự thực hiện (BR-48, BR-48b).
+ *
+ * `EARLY` còn ≥ 24 giờ: hủy bình thường. `LATE` còn dưới 24 giờ: vẫn hủy được
+ * nhưng phải giải thích dài hơn, bên kia được báo là hủy sát giờ, và lượt hủy
+ * được tính vào bộ đếm cảnh báo BR-51.
+ */
+export type CancelKind = 'EARLY' | 'LATE';
+
 export interface SessionItem {
   id: string;
   status: SessionStatus;
@@ -458,6 +507,8 @@ export interface SessionItem {
   rejectReason: string | null;
   cancelReason: string | null;
   cancelledByRole: 'MENTEE' | 'MENTOR' | 'ADMIN' | 'SYSTEM' | null;
+  /** BR-48b · Lượt hủy này có phải hủy sát giờ không (chỉ có nghĩa khi CANCELLED) */
+  isLateCancel: boolean;
   autoConfirmed: boolean;
 
   /** Mốc yêu cầu tự hết hạn (BR-45). Chỉ có khi đang PENDING */
@@ -465,6 +516,14 @@ export interface SessionItem {
   hasReview: boolean;
   /** BR-48 · Backend tính sẵn để hai bên thấy giống nhau */
   canCancel: boolean;
+  /**
+   * BR-48, BR-48b · Hủy ngay lúc này là hủy sớm hay hủy muộn.
+   *
+   * `null` nghĩa là không hủy được nữa. Luôn khớp với `canCancel` vì cùng do
+   * backend suy ra từ một hàm — giao diện không tự so giờ để tránh hai bên
+   * thấy hai câu trả lời khác nhau.
+   */
+  cancelKind: CancelKind | null;
   /** BR-43 · Người đang xem có được xác nhận/từ chối không */
   canRespond: boolean;
   /** BR-52 · Mentor được đánh dấu buổi đã hoàn thành không */
@@ -562,7 +621,11 @@ export interface MentorApplication {
   reviewedAt: string | null;
   reviewedByName: string | null;
   rejectReason: string | null;
-  /** BR-67 · Mốc được nộp lại, 7 ngày sau khi bị từ chối */
+  /**
+   * BR-67 · Mốc được nộp lại, 24 giờ sau khi bị từ chối (bản 1.17 giảm từ 7
+   * ngày). Hiển thị phải kèm GIỜ, không chỉ ngày — ở mức 24 giờ thì sai số một
+   * ngày bằng đúng một nửa quy định.
+   */
   canReapplyAt: string | null;
 }
 
@@ -624,12 +687,11 @@ export interface ApplicationList {
 /** Lỗi từ API, đã lấy sẵn thông báo tiếng Việt do backend trả về */
 // --- Thông báo in-app (M-16, BR-75) ----------------------------------------
 
-/** Bảy mốc của BR-75. `RESCHEDULE_PROPOSED` đã cắt nhưng còn trong enum của DB */
+/** Sáu mốc thông báo của BR-75. N-04 đã cắt từ bản 1.6, enum xóa ở bản 1.18 */
 export type NotificationType =
   | 'NEW_REQUEST'
   | 'REQUEST_CONFIRMED'
   | 'REQUEST_REJECTED'
-  | 'RESCHEDULE_PROPOSED'
   | 'SESSION_CANCELLED'
   | 'SESSION_COMPLETED'
   | 'APPLICATION_REVIEWED';
@@ -682,6 +744,51 @@ interface Paged {
   totalPages: number;
 }
 
+// --- A-01 · Bảng điều khiển -----------------------------------------------
+
+/** Một việc đang chờ Quản trị viên xử lý */
+export interface AdminTodoItem {
+  key: string;
+  label: string;
+  count: number;
+  /** Màn hình xử lý việc này, bộ lọc do backend ghép sẵn */
+  href: string;
+  /** Mốc của mục chờ lâu nhất trong nhóm, null khi nhóm trống */
+  oldestAt: string | null;
+}
+
+/** BR-51 · Người dùng đã đạt ngưỡng hủy muộn trong cửa sổ đếm */
+export interface AdminLateCancelWarning {
+  userId: string;
+  fullName: string;
+  lateCancelCount: number;
+  lastCancelledAt: string;
+}
+
+export interface AdminDashboard {
+  generatedAt: string;
+  todo: AdminTodoItem[];
+  lateCancelWarnings: AdminLateCancelWarning[];
+  /** Ngưỡng và cửa sổ của BR-51 do backend giữ, giao diện chỉ hiện lại */
+  lateCancelThreshold: number;
+  lateCancelWindowDays: number;
+  users: {
+    total: number;
+    active: number;
+    locked: number;
+    newLast7Days: number;
+    /** Một người có thể mang nhiều vai, nên tổng ở đây lớn hơn `total` */
+    byRole: Partial<Record<UserRole, number>>;
+  };
+  mentors: { byStatus: Partial<Record<MentorStatus, number>> };
+  sessions: {
+    byStatus: Partial<Record<SessionStatus, number>>;
+    upcomingNext7Days: number;
+    completedLast30Days: number;
+  };
+  reviews: { total: number; visible: number; hidden: number };
+}
+
 export interface AdminUser {
   id: string;
   email: string;
@@ -697,6 +804,10 @@ export interface AdminUser {
   menteeSessionCount: number;
   mentorSessionCount: number;
   mentorStatus: MentorStatus | null;
+  /** BR-51 · Số lượt hủy muộn trong 30 ngày gần nhất. Hủy sớm không tính */
+  lateCancelCount30d: number;
+  /** BR-51 · Đã đạt ngưỡng cảnh báo chưa. Ngưỡng do backend giữ */
+  hasLateCancelWarning: boolean;
   /** BR-10 · Admin không tự khóa chính mình, nên nút bị vô hiệu hóa */
   isSelf: boolean;
 }
@@ -979,6 +1090,15 @@ export const api = {
   updateMyProfile: (body: UpdateMenteeProfileInput) =>
     request<MenteeProfile>('/me/profile', { method: 'PATCH', body }),
 
+  /**
+   * UC-06b · Xem hồ sơ một Mentee.
+   *
+   * Cần đăng nhập, và chỉ Mentor đã có buổi hẹn với người này hoặc Quản trị
+   * viên mới được (BR-13b). Không phải endpoint công khai như `mentorDetail`.
+   */
+  menteeProfile: (id: string) =>
+    request<MenteeProfileForViewer>(`/mentees/${id}`),
+
   // --- Hồ sơ Mentor -------------------------------------------------------
   myMentorProfile: () => request<MentorProfile>('/me/mentor-profile'),
 
@@ -1216,6 +1336,10 @@ export const api = {
 
   markAllNotificationsRead: () =>
     request<MarkAllReadResult>('/me/notifications/read-all', { method: 'POST' }),
+
+  // --- Quản trị · Bảng điều khiển (A-01) ----------------------------------
+
+  adminDashboard: () => request<AdminDashboard>('/admin/dashboard'),
 
   // --- Quản trị · Người dùng (A-02) ---------------------------------------
 

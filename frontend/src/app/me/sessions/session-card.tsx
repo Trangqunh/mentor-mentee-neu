@@ -83,18 +83,19 @@ export function SessionCard({
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {asMentor ? (
-              <span className="font-semibold text-gray-900">
-                {session.party.fullName}
-              </span>
-            ) : (
-              <Link
-                href={`/mentors/${session.party.id}`}
-                className="font-semibold text-gray-900 hover:text-neu-700 hover:underline"
-              >
-                {session.party.fullName}
-              </Link>
-            )}
+            {/* Cả hai vai đều mở được hồ sơ bên còn lại, chỉ khác đích:
+                Mentee xem hồ sơ Mentor công khai, còn Mentor xem hồ sơ Mentee
+                qua trang có kiểm quyền (BR-13b) */}
+            <Link
+              href={
+                asMentor
+                  ? `/mentees/${session.party.id}`
+                  : `/mentors/${session.party.id}`
+              }
+              className="font-semibold text-gray-900 hover:text-neu-700 hover:underline"
+            >
+              {session.party.fullName}
+            </Link>
 
             <Badge tone={SESSION_STATUS_TONES[session.status]}>
               {SESSION_STATUS_LABELS[session.status]}
@@ -283,6 +284,13 @@ export function SessionCard({
               {cancelledByLabel(session.cancelledByRole, session.viewerRole)}:{' '}
             </span>
             {session.cancelReason}
+            {/* BR-48b · Vết hủy sát giờ. Hiện ngay cạnh lý do để đọc một lượt
+                là hiểu cả bối cảnh, không phải tự đi so giờ hủy với giờ hẹn */}
+            {session.isLateCancel && (
+              <Badge tone="yellow" className="ml-2 align-middle">
+                Hủy sát giờ
+              </Badge>
+            )}
           </span>
         </p>
       )}
@@ -404,7 +412,7 @@ export function SessionCard({
             </Button>
           )}
 
-          {/* BR-48 · Hủy buổi, cả hai bên đều được */}
+          {/* BR-48, BR-48b · Hủy buổi, cả hai bên đều được */}
           {session.canCancel && onCancel && (
             <Button
               variant="ghost"
@@ -412,11 +420,63 @@ export function SessionCard({
               className="text-red-600 hover:bg-red-50 sm:flex-1"
             >
               <Trash2 className="size-4" aria-hidden />
-              Hủy buổi hẹn
+              {session.cancelKind === 'LATE' ? 'Hủy sát giờ' : 'Hủy buổi hẹn'}
             </Button>
           )}
         </div>
       )}
+
+      <CancelHint session={session} />
     </Card>
   );
+}
+
+/**
+ * Chú thích về việc hủy (UC-22 ngoại lệ E1, E2).
+ *
+ * VÌ SAO CẦN KHỐI NÀY: trước đây nút Hủy chỉ đơn giản biến mất khi không dùng
+ * được, nên người dùng không phân biệt được "mình không được hủy" với "hệ thống
+ * không có chức năng hủy". Một nút vắng mặt không giải thích được gì.
+ *
+ * Hai tình huống cần nói, và không tình huống nào còn là chuyện bị chặn vì mốc
+ * 24 giờ — từ bản 1.11 hủy muộn đã được cho phép:
+ *
+ *   1. Hủy được, nhưng là hủy muộn → báo trước hệ quả, để người dùng biết mình
+ *      đang bước vào việc gì trước khi mở hộp thoại.
+ *   2. Không hủy được vì giờ hẹn đã trôi qua → chỉ sang việc đúng cần làm, thay
+ *      vì để người dùng đi tìm một cái nút không tồn tại.
+ */
+function CancelHint({ session }: { session: SessionItem }) {
+  const isOpen = session.status === 'PENDING' || session.status === 'CONFIRMED';
+  if (!isOpen) return null;
+
+  if (session.cancelKind === 'LATE') {
+    return (
+      <p className="mt-3 flex items-start gap-1.5 text-xs leading-relaxed text-amber-700">
+        <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+        <span>
+          Còn dưới 24 giờ trước giờ hẹn. Bạn vẫn hủy được, nhưng lượt hủy sẽ được
+          ghi nhận là hủy sát giờ và cần nêu rõ lý do.
+        </span>
+      </p>
+    );
+  }
+
+  // Giờ hẹn đã trôi qua mà buổi vẫn đang mở: không hủy được nữa, việc còn lại
+  // là chốt kết quả. Nói rõ ai làm gì để không bên nào ngồi chờ bên nào.
+  if (!session.canCancel) {
+    return (
+      <p className="mt-3 flex items-start gap-1.5 text-xs leading-relaxed text-gray-500">
+        <Clock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+        <span>
+          Giờ hẹn đã trôi qua nên không hủy được nữa.{' '}
+          {session.viewerRole === 'MENTOR'
+            ? 'Bạn hãy đánh dấu buổi đã hoàn thành, hoặc ghi nhận vắng mặt nếu buổi không diễn ra.'
+            : 'Mentor sẽ chốt kết quả buổi này. Nếu buổi không diễn ra, bạn chờ Mentor ghi nhận vắng mặt nhé.'}
+        </span>
+      </p>
+    );
+  }
+
+  return null;
 }

@@ -370,9 +370,14 @@ async function cleanup() {
   check('ghi nguoi da xet', typeof r.body?.reviewedByName === 'string');
   check('BR-67 co moc duoc nop lai', typeof r.body?.canReapplyAt === 'string');
 
-  const days =
-    (new Date(r.body.canReapplyAt) - new Date(r.body.reviewedAt)) / 86_400_000;
-  check('BR-67 moc nop lai dung 7 ngay sau khi xet', Math.abs(days - 7) < 0.01, `${days} ngay`);
+  // BR-67 · Tu ban 1.17 moc cho la 24 GIO, khong phai 7 ngay nua
+  const hours =
+    (new Date(r.body.canReapplyAt) - new Date(r.body.reviewedAt)) / 3_600_000;
+  check(
+    'BR-67 moc nop lai dung 24 gio sau khi xet',
+    Math.abs(hours - 24) < 0.01,
+    `${hours} gio`,
+  );
 
   // Hồ sơ quay về DRAFT (mục 5.3)
   const bProfile = await db.query(
@@ -385,11 +390,11 @@ async function cleanup() {
     `status=${bProfile.rows[0].status}`,
   );
 
-  // BR-67 · Chưa hết 7 ngày thì không nộp lại được
+  // BR-67 · Chưa hết 24 giờ thì không nộp lại được
   r = await call('POST', '/me/mentor-application', { motivation: MOTIVATION }, B.token);
   check(
-    'E4 nop lai ngay -> 409 kem ngay duoc nop lai',
-    r.status === 409 && /7 ngay|7 ngày/i.test(r.body?.message ?? ''),
+    'E4 nop lai ngay -> 409 kem moc duoc nop lai',
+    r.status === 409 && /24 gio|24 giờ/i.test(r.body?.message ?? ''),
     `status=${r.status} msg=${r.body?.message}`,
   );
 
@@ -405,16 +410,22 @@ async function cleanup() {
   );
   check('N-07 nguoi gui don duoc thong bao', rows.rows.length === 1);
   check('thong bao kem ly do', rows.rows[0]?.body.includes(REJECT_REASON));
-  check('thong bao neu ngay duoc nop lai', /\d{2}\/\d{2}\/\d{4}/.test(rows.rows[0]?.body ?? ''));
+  // Moc nop lai phai co CA GIO, khong chi ngay: quy dinh 24 gio nen sai so mot
+  // ngay la dung mot nua quy dinh
+  check(
+    'thong bao neu moc nop lai kem gio',
+    /\d{2}:\d{2} ngày \d{2}\/\d{2}\/\d{4}/.test(rows.rows[0]?.body ?? ''),
+    rows.rows[0]?.body,
+  );
 
-  // Hết 7 ngày thì nộp lại được
+  // Hết 24 giờ thì nộp lại được
   await db.query(
     `update mentor_applications set can_reapply_at = now() - interval '1 hour' where id = $1`,
     [bApplication.id],
   );
   await fillMentorProfile(B.token, catalog);
   r = await call('GET', '/me/mentor-application', undefined, B.token);
-  check('qua 7 ngay thi gui lai duoc', r.body?.canApply === true, `blockedReason=${r.body?.blockedReason}`);
+  check('qua 24 gio thi gui lai duoc', r.body?.canApply === true, `blockedReason=${r.body?.blockedReason}`);
 
   r = await call('POST', '/me/mentor-application', { motivation: MOTIVATION }, B.token);
   check('nop lai thanh cong', r.status === 201, `status=${r.status} msg=${r.body?.message}`);

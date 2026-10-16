@@ -132,6 +132,37 @@ export function SiteHeader() {
               {item.label}
             </Link>
           ))}
+
+          {/* Lối vào khu vực quản trị (M-15).
+              Vẫn giữ mục tương ứng trong menu người dùng vì menu đó nhóm theo
+              vai (Mentee / Mentor / Quản trị), nhưng đây là nơi Admin dùng nhiều
+              nhất nên không nên nằm sâu sau hai lần bấm.
+
+              Thanh điều hướng đổi theo vai không phải ngoại lệ: mục "Trở thành
+              Mentor" cũng ẩn với người đã là Mentor (BR-69).
+
+              Có vạch phân cách và icon để không bị đọc lẫn vào ba mục bên trái —
+              những mục đó hướng tới sinh viên, còn đây là chuyển sang chế độ
+              làm việc khác. */}
+          {isAdmin && (
+            <>
+              {/* Vạch tách rời chứ không phải viền của chính mục: viền trái sẽ
+                  dính vào nền tô sáng khi mục đang được xem. */}
+              <span className="mx-1 h-5 w-px bg-white/20" aria-hidden />
+              <Link
+                href="/admin"
+                className={cn(
+                  'flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                  pathname.startsWith('/admin')
+                    ? 'bg-white/15 text-white'
+                    : 'text-neu-100 hover:bg-white/10 hover:text-white',
+                )}
+              >
+                <ShieldCheck className="size-4" aria-hidden />
+                Quản trị
+              </Link>
+            </>
+          )}
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
@@ -294,6 +325,24 @@ export function SiteHeader() {
               {item.label}
             </Link>
           ))}
+
+          {/* Cùng lối vào như bản desktop. Ở đây dùng viền trên thay cho vạch
+              dọc vì các mục xếp theo chiều dọc. */}
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className={cn(
+                'mt-1 flex items-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-colors',
+                'border-t border-white/10 pt-3',
+                pathname.startsWith('/admin')
+                  ? 'text-white'
+                  : 'text-neu-100 hover:bg-white/10 hover:text-white',
+              )}
+            >
+              <ShieldCheck className="size-4" aria-hidden />
+              Quản trị
+            </Link>
+          )}
         </nav>
       )}
     </header>

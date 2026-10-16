@@ -36,6 +36,33 @@ export function Modal({
   const panelRef = useRef<HTMLDivElement>(null);
   const restoreFocusTo = useRef<HTMLElement | null>(null);
 
+  /**
+   * Giữ `onClose` trong ref để effect phía dưới KHÔNG phụ thuộc vào nó.
+   *
+   * ĐÂY LÀ CHỖ TỪNG GÂY LỖI NẶNG, đừng gỡ ra. Trước đây effect khai
+   * `[open, onClose]`. Mọi nơi gọi đều truyền hàm tạo mới mỗi lần render, kiểu
+   * `onClose={() => setRejecting(null)}` — hoàn toàn bình thường trong React.
+   * Hậu quả: mỗi lần gõ một ký tự vào ô trong hộp thoại thì component cha render
+   * lại, `onClose` có identity mới, effect bị coi là đổi phụ thuộc nên chạy lại
+   * cả phần dọn dẹp lẫn phần thân:
+   *
+   *   dọn dẹp → `restoreFocusTo.current?.focus()` KÉO TIÊU ĐIỂM RA KHỎI Ô ĐANG GÕ
+   *   thân    → `panelRef.current?.focus()` đẩy tiêu điểm sang khung hộp thoại
+   *
+   * Người dùng gõ được đúng một ký tự rồi mất tiêu điểm, và vì ô bị blur nên
+   * thông báo lỗi "cần ít nhất N ký tự" hiện ra ngay — trông như hộp thoại tự
+   * chặn không cho nhập. Các hộp thoại ở màn hình quản trị bị lỗi này; nhóm hộp
+   * thoại buổi hẹn thì không, vì chúng truyền một hàm `close` đã bọc
+   * `useCallback` nên identity ổn định. Sự khác biệt tình cờ đó làm lỗi khó thấy.
+   *
+   * Sửa ở `Modal` chứ không sửa ở từng nơi gọi: component dùng chung không nên
+   * đòi hỏi nơi gọi phải nhớ bọc `useCallback` mới chạy đúng.
+   */
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
   useEffect(() => {
     if (!open) return;
 
@@ -48,7 +75,7 @@ export function Modal({
     document.body.style.overflow = 'hidden';
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     document.addEventListener('keydown', onKeyDown);
 
@@ -57,7 +84,8 @@ export function Modal({
       document.body.style.overflow = previousOverflow;
       restoreFocusTo.current?.focus();
     };
-  }, [open, onClose]);
+    // CHỈ `open`. Thêm `onClose` vào đây là lặp lại đúng lỗi nói ở trên.
+  }, [open]);
 
   if (!open) return null;
 

@@ -22,12 +22,14 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser, Roles } from '../common/decorators/auth.decorators';
 import { AdminCatalogService } from './admin-catalog.service';
+import { AdminDashboardService } from './admin-dashboard.service';
 import { AdminMentorsService } from './admin-mentors.service';
 import { AdminReviewsService } from './admin-reviews.service';
 import { AdminSessionsService } from './admin-sessions.service';
 import { AdminUsersService } from './admin-users.service';
 import {
   AdminCatalogItemDto,
+  AdminDashboardDto,
   AdminMentorDto,
   AdminMentorListDto,
   AdminReasonDto,
@@ -47,14 +49,39 @@ import {
 } from './dto/admin.dto';
 
 /**
- * Năm màn hình quản trị của M-15: A-02, A-03, A-05, A-06, A-07.
+ * Sáu màn hình quản trị của M-15: A-01, A-02, A-03, A-05, A-06, A-07.
  *
- * Gom vào một tệp controller vì cả năm chỉ là lớp vỏ mỏng: kiểm vai trò, ép kiểu
- * tham số, gọi service. Tách thành năm tệp chỉ thêm chỗ phải mở ra đọc (QĐ-15).
+ * Gom vào một tệp controller vì cả sáu chỉ là lớp vỏ mỏng: kiểm vai trò, ép kiểu
+ * tham số, gọi service. Tách thành sáu tệp chỉ thêm chỗ phải mở ra đọc (QĐ-15).
  *
  * Mọi lớp ở đây đều mang `@Roles('ADMIN')`, và mọi hành động đổi trạng thái đều
  * nhận `AdminReasonDto` — BR-74 không cho phép ngoại lệ nào bỏ trống lý do.
  */
+
+// ---------------------------------------------------------------------------
+// A-01 · Bảng điều khiển
+// ---------------------------------------------------------------------------
+
+@ApiTags('Quản trị · Bảng điều khiển')
+@Roles('ADMIN')
+@Controller('admin/dashboard')
+export class AdminDashboardController {
+  constructor(private readonly service: AdminDashboardService) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'Số liệu tổng hợp cho bảng điều khiển (A-01)',
+    description:
+      'Gồm hai phần: danh sách việc đang chờ xử lý kèm đường dẫn tới màn hình ' +
+      'đã lọc sẵn, và số liệu tình hình chung. Chỉ đọc, không có hành động nào ' +
+      'ở đây (QĐ-12). Cảnh báo hủy muộn của BR-51 nằm ở màn hình này vì trước ' +
+      'đó nó chỉ hiện rải rác trên từng dòng của A-02 nên thực tế không ai thấy.',
+  })
+  @ApiOkResponse({ type: AdminDashboardDto })
+  get(): Promise<AdminDashboardDto> {
+    return this.service.get();
+  }
+}
 
 // ---------------------------------------------------------------------------
 // A-02 · Quản lý người dùng

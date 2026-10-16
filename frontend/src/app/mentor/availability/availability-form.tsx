@@ -8,6 +8,12 @@ import { Button } from '@/components/ui/button';
 import { Badge, Card } from '@/components/ui/card';
 import { Field, TextInput } from '@/components/ui/field';
 import {
+  BUFFER_OPTIONS,
+  DURATION_OPTIONS,
+  describeLength,
+  slotsInWindow,
+} from '@/features/availability/time';
+import {
   api,
   ApiError,
   type AcceptedMode,
@@ -18,8 +24,8 @@ import { DayOffList } from './day-off-list';
 import { SlotPreview } from './slot-preview';
 import { WeeklyRules } from './weekly-rules';
 
-/** BR-25 · Mentor chọn đúng một thời lượng */
-const DURATIONS = [30, 45, 60];
+// BR-25 · Các mức thời lượng hợp lệ lấy từ một chỗ dùng chung, khớp với quy
+// tắc backend kiểm (bội số của 15 phút, từ 30 đến 120)
 
 const MODES: { value: AcceptedMode; label: string; hint: string }[] = [
   { value: 'ONLINE', label: 'Trực tuyến', hint: 'Google Meet, Zoom…' },
@@ -29,6 +35,7 @@ const MODES: { value: AcceptedMode; label: string; hint: string }[] = [
 
 interface ConfigState {
   sessionDurationMinutes: number;
+  bufferMinutes: number;
   acceptedMode: AcceptedMode;
   defaultMeetingUrl: string;
   defaultLocation: string;
@@ -48,6 +55,7 @@ export function AvailabilityForm() {
     setData(next);
     setConfig({
       sessionDurationMinutes: next.sessionDurationMinutes,
+      bufferMinutes: next.bufferMinutes,
       acceptedMode: next.acceptedMode,
       defaultMeetingUrl: next.defaultMeetingUrl ?? '',
       defaultLocation: next.defaultLocation ?? '',
@@ -76,6 +84,7 @@ export function AvailabilityForm() {
       apply(
         await api.updateAvailabilityConfig({
           sessionDurationMinutes: config.sessionDurationMinutes,
+          bufferMinutes: config.bufferMinutes,
           acceptedMode: config.acceptedMode,
           defaultMeetingUrl: config.defaultMeetingUrl.trim() || null,
           defaultLocation: config.defaultLocation.trim() || null,
@@ -190,14 +199,14 @@ export function AvailabilityForm() {
               Thời lượng mỗi buổi
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {DURATIONS.map((value) => (
+              {DURATION_OPTIONS.map((value) => (
                 <button
                   key={value}
                   type="button"
                   onClick={() => set('sessionDurationMinutes', value)}
                   aria-pressed={config.sessionDurationMinutes === value}
                   className={cn(
-                    'rounded-lg border px-4 py-2 text-sm font-medium transition-colors',
+                    'rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors',
                     config.sessionDurationMinutes === value
                       ? 'border-neu-600 bg-neu-600 text-white'
                       : 'border-gray-300 bg-white text-gray-700 hover:border-neu-300 hover:bg-neu-50',
@@ -207,11 +216,54 @@ export function AvailabilityForm() {
                 </button>
               ))}
             </div>
-            <p className="mt-2 text-xs text-gray-500">
-              Áp dụng cho mọi buổi của bạn, Mentee không chọn thời lượng. Đổi mức
-              này không làm thay đổi các buổi đã đặt.
+            <p className="mt-2 text-xs leading-relaxed text-gray-500">
+              Áp dụng cho mọi buổi của bạn, Mentee không chọn thời lượng. Mỗi
+              khung giờ rảnh sẽ được chia thành các buổi dài đúng mức này. Đổi
+              mức này không làm thay đổi các buổi đã đặt.
+            </p>
+
+          </div>
+
+          {/* --- BR-26 · Nghỉ giữa hai buổi -------------------------------- */}
+          <div>
+            <p className="text-sm font-medium text-gray-800">
+              Nghỉ giữa hai buổi
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {BUFFER_OPTIONS.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => set('bufferMinutes', value)}
+                  aria-pressed={config.bufferMinutes === value}
+                  className={cn(
+                    'rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors',
+                    config.bufferMinutes === value
+                      ? 'border-neu-600 bg-neu-600 text-white'
+                      : 'border-gray-300 bg-white text-gray-700 hover:border-neu-300 hover:bg-neu-50',
+                  )}
+                >
+                  {value === 0 ? 'Không nghỉ' : `${value} phút`}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-gray-500">
+              Khoảng trống hệ thống chèn giữa hai buổi liền nhau, để bạn có thời
+              gian thoát phòng họp, ghi lại vài ý, hoặc di chuyển nếu gặp trực
+              tiếp. Buổi cuối trong mỗi khung giờ không cần nghỉ theo sau nên
+              không mất chỗ oan. Chọn &ldquo;Không nghỉ&rdquo; thì các buổi kề
+              sát nhau như trước.
             </p>
           </div>
+
+          <ScheduleImpact
+            rules={data.rules}
+            savedDuration={data.sessionDurationMinutes}
+            savedBuffer={data.bufferMinutes}
+            pendingDuration={config.sessionDurationMinutes}
+            pendingBuffer={config.bufferMinutes}
+            savedSlotsPerWeek={data.slotsPerWeek}
+          />
 
           <div>
             <p className="text-sm font-medium text-gray-800">Hình thức nhận</p>
@@ -309,14 +361,18 @@ export function AvailabilityForm() {
         <h2 className="font-semibold text-gray-900">Khung giờ rảnh hằng tuần</h2>
         <p className="mt-1.5 text-sm text-gray-600">
           Khung giờ lặp lại mỗi tuần. Mỗi khung được chia thành các buổi{' '}
-          {data.sessionDurationMinutes} phút liên tiếp, phần dư cuối khung không
-          đủ một buổi thì bỏ.
+          {data.sessionDurationMinutes} phút
+          {data.bufferMinutes > 0
+            ? `, cách nhau ${data.bufferMinutes} phút`
+            : ' liên tiếp'}
+          , phần dư cuối khung không đủ một buổi thì bỏ.
         </p>
 
         <div className="mt-5">
           <WeeklyRules
             rules={data.rules}
             durationMinutes={data.sessionDurationMinutes}
+            bufferMinutes={data.bufferMinutes}
             busy={busy}
             onAdd={(input) => run(() => api.addAvailabilityRule(input))}
             onRemove={(id) => run(() => api.removeAvailabilityRule(id))}
@@ -325,9 +381,9 @@ export function AvailabilityForm() {
 
         {unusableRules > 0 && (
           <Alert tone="warning" className="mt-5">
-            {unusableRules} khung giờ hiện ngắn hơn {data.sessionDurationMinutes}{' '}
-            phút nên không sinh ra buổi nào. Hãy nới khung hoặc chọn thời lượng
-            ngắn hơn.
+            {unusableRules} khung giờ hiện không đủ chỗ cho buổi nào (cần tối
+            thiểu {data.sessionDurationMinutes} phút). Hãy nới khung, giảm thời
+            lượng, hoặc giảm thời gian nghỉ.
           </Alert>
         )}
 
@@ -367,5 +423,101 @@ export function AvailabilityForm() {
         </div>
       </Card>
     </div>
+  );
+}
+
+/**
+ * Hệ quả của việc đổi thời lượng hoặc khoảng nghỉ, hiện TRƯỚC khi lưu
+ * (UC-14 ngoại lệ E3c).
+ *
+ * VÌ SAO CẦN: cả hai đều là thao tác một cú bấm nhưng hệ quả lan ra toàn bộ
+ * lịch. Chuyển từ 60 sang 90 phút có thể làm khung 19:00–21:00 từ 2 buổi còn 1;
+ * bật nghỉ 15 phút làm khung 19:00–22:00 từ 3 buổi còn 2. Trước đây Mentor chỉ
+ * thấy điều đó SAU khi bấm Lưu, nên phải lưu rồi mới biết mình vừa làm gì.
+ *
+ * Khối này tính lại bằng chính quy tắc backend dùng và so sánh với giá trị đã
+ * lưu. Không có gì đổi thì không hiện gì — không làm ồn khi không có gì để nói.
+ */
+function ScheduleImpact({
+  rules,
+  savedDuration,
+  savedBuffer,
+  pendingDuration,
+  pendingBuffer,
+  savedSlotsPerWeek,
+}: {
+  rules: Availability['rules'];
+  savedDuration: number;
+  savedBuffer: number;
+  pendingDuration: number;
+  pendingBuffer: number;
+  savedSlotsPerWeek: number;
+}) {
+  const changed =
+    pendingDuration !== savedDuration || pendingBuffer !== savedBuffer;
+  if (!changed || rules.length === 0) return null;
+
+  const nextSlots = rules.reduce(
+    (sum, rule) =>
+      sum +
+      slotsInWindow(
+        rule.startMinute,
+        rule.endMinute,
+        pendingDuration,
+        pendingBuffer,
+      ),
+    0,
+  );
+  const nextUnusable = rules.filter(
+    (rule) =>
+      slotsInWindow(
+        rule.startMinute,
+        rule.endMinute,
+        pendingDuration,
+        pendingBuffer,
+      ) === 0,
+  ).length;
+
+  // Nói rõ cái gì vừa đổi, vì hai tham số cho ra cùng một hệ quả "ít buổi hơn"
+  // nhưng lý do khác nhau
+  const parts: string[] = [];
+  if (pendingDuration !== savedDuration) {
+    parts.push(
+      `buổi dài ${describeLength(pendingDuration)} thay vì ${describeLength(savedDuration)}`,
+    );
+  }
+  if (pendingBuffer !== savedBuffer) {
+    parts.push(
+      pendingBuffer === 0
+        ? 'các buổi kề sát nhau, không nghỉ'
+        : `nghỉ ${pendingBuffer} phút giữa hai buổi${savedBuffer === 0 ? '' : ` thay vì ${savedBuffer} phút`}`,
+    );
+  }
+
+  const fewer = nextSlots < savedSlotsPerWeek;
+  const tone = nextSlots === 0 || nextUnusable > 0 ? 'warning' : 'info';
+
+  return (
+    <Alert tone={tone} className="mt-1">
+      <p className="text-sm">
+        Với {parts.join(' và ')}: lịch của bạn sẽ thành{' '}
+        <strong>{nextSlots} buổi mỗi tuần</strong>{' '}
+        {fewer ? 'thay vì' : nextSlots > savedSlotsPerWeek ? 'thay vì' : 'vẫn là'}{' '}
+        {savedSlotsPerWeek} buổi.
+      </p>
+
+      {nextUnusable > 0 && (
+        <p className="mt-1.5 text-sm">
+          {nextUnusable} trong {rules.length} khung giờ hiện có sẽ{' '}
+          <strong>không còn đủ chỗ cho buổi nào</strong>. Các khung đó không bị
+          xóa — bạn nới chúng ra lúc nào cũng được.
+        </p>
+      )}
+
+      <p className="mt-1.5 text-xs text-current/80">
+        Chưa có gì thay đổi cho tới khi bạn bấm Lưu cấu hình. Các buổi đã đặt
+        giữ nguyên giờ cũ.
+      </p>
+    </Alert>
   );
 }

@@ -1309,6 +1309,10 @@ async function cleanup() {
   );
 
   // --- BR-72 · Admin hủy không cần điều kiện 24 giờ ------------------------
+  //
+  // Tu ban 1.11, hai ben cung huy duoc khi con 2 gio — nhung do la HUY MUON
+  // (cancelKind = LATE): bi ghi nhan vao lich su va tinh vao canh bao BR-51.
+  // Admin thi khong: lenh huy cua Admin la thao tac quan tri, khong gan vao ai.
 
   const nearSession = await book(A.token, M1.id, 0);
   await db.query(
@@ -1321,9 +1325,9 @@ async function cleanup() {
 
   r = await call('GET', `/me/sessions/${nearSession.id}`, undefined, A.token);
   check(
-    'BR-48 con 2 gio nen hai ben KHONG tu huy duoc',
-    r.body?.canCancel === false,
-    `canCancel=${r.body?.canCancel}`,
+    'BR-48b con 2 gio thi hai ben huy duoc nhung la huy muon',
+    r.body?.canCancel === true && r.body?.cancelKind === 'LATE',
+    `canCancel=${r.body?.canCancel} cancelKind=${r.body?.cancelKind}`,
   );
 
   r = await call(
@@ -1381,6 +1385,19 @@ async function cleanup() {
   check('ghi nguoi huy la ADMIN', r.body?.cancelledByRole === 'ADMIN');
   check('luu ly do huy', r.body?.cancelReason === REASON);
   check('khong con huy duoc nua', r.body?.canCancel === false);
+
+  // BR-51 · Lenh huy cua Admin KHONG bi tinh la huy muon cua ai, du no dien ra
+  // khi chi con 2 gio. Neu tinh thi Mentee bi gan canh bao vi mot viec khong
+  // phai do ho lam.
+  const adminCancelRow = await db.query(
+    `select is_late_cancel from mentoring_sessions where id = $1`,
+    [nearSession.id],
+  );
+  check(
+    'BR-51 Admin huy khong tinh la huy muon',
+    adminCancelRow.rows[0]?.is_late_cancel === false,
+    `is_late_cancel=${adminCancelRow.rows[0]?.is_late_cancel}`,
+  );
 
   check(
     'BR-72 thong bao cho Mentor',

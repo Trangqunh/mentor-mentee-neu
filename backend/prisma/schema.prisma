@@ -88,16 +88,18 @@ enum AcceptedMode {
   BOTH
 }
 
-/// Vòng đời buổi mentoring — xem sơ đồ tại mục 5.1 của 02-dac-ta-nghiep-vu.md
+/// 7 trạng thái của buổi mentoring — xem sơ đồ tại mục 5.1 của
+/// 02-dac-ta-nghiep-vu.md. `RESCHEDULE_PROPOSED` đã bị xóa khỏi enum ở bản 1.18
+/// cùng với bốn cột `proposal_*`; trước đó nó còn nằm lại dù "đề xuất giờ khác"
+/// đã cắt từ bản 1.6.
 enum SessionStatus {
   PENDING // Chờ mentor xác nhận
   CONFIRMED // Đã xác nhận
-  RESCHEDULE_PROPOSED // Mentor đề xuất giờ khác (BR-46)
   COMPLETED // Đã hoàn thành
   CANCELLED // Đã hủy
   REJECTED // Mentor từ chối
   EXPIRED // Hết hạn do mentor không phản hồi (BR-45)
-  NO_SHOW // Một bên không tham gia (BR-54)
+  NO_SHOW // Mentee không tham gia (BR-54)
 }
 
 /// Ai thực hiện việc hủy (BR-49, BR-72)
@@ -113,12 +115,13 @@ enum AuthTokenType {
   PASSWORD_RESET
 }
 
-/// 7 mốc thông báo in-app (BR-75, mục 8 của 02-dac-ta-nghiep-vu.md)
+/// 6 mốc thông báo in-app (BR-75, mục 8 của 02-dac-ta-nghiep-vu.md).
+/// Mã N-04 "mentor đề xuất giờ khác" đã cắt từ bản 1.6 và giá trị enum tương
+/// ứng được xóa ở bản 1.18; các mã còn lại giữ nguyên số để đối chiếu tài liệu.
 enum NotificationType {
   NEW_REQUEST // N-01 Mentor: có yêu cầu mới
   REQUEST_CONFIRMED // N-02 Mentee: được xác nhận
   REQUEST_REJECTED // N-03 Mentee: bị từ chối
-  RESCHEDULE_PROPOSED // N-04 Mentee: mentor đề xuất giờ khác
   SESSION_CANCELLED // N-05 Bên còn lại: buổi bị hủy
   SESSION_COMPLETED // N-06 Cả hai: buổi đã hoàn thành
   APPLICATION_REVIEWED // N-07 Người gửi đơn: đơn được duyệt/từ chối
@@ -331,8 +334,12 @@ model MentorProfile {
   approvedAt        DateTime? @map("approved_at") @db.Timestamptz
 
   // --- Cấu hình nhận lịch (UC-14) ---
-  /// Một thời lượng cố định cho mọi buổi: 30, 45 hoặc 60 phút (BR-25)
+  /// Một thời lượng cố định cho mọi buổi: bội số của 15 phút, từ 30 đến 120 (BR-25)
   sessionDurationMinutes Int          @default(60) @map("session_duration_minutes")
+  /// BR-26 · Thời gian nghỉ giữa hai buổi liền nhau, bội số của 5 phút, 0–30.
+  /// Mặc định 0 = các buổi kề sát nhau, đúng như hành vi trước bản 1.14.
+  /// Chỉ ảnh hưởng tới việc SINH slot, không ảnh hưởng độ dài buổi hẹn.
+  bufferMinutes          Int          @default(0) @map("buffer_minutes")
   acceptedMode           AcceptedMode @default(ONLINE) @map("accepted_mode")
   /// Bắt buộc có nếu nhận ONLINE (BR-32)
   defaultMeetingUrl      String?      @map("default_meeting_url")
@@ -474,7 +481,9 @@ model MentorApplication {
   reviewedById String?   @map("reviewed_by_id") @db.Uuid
   reviewedAt   DateTime? @map("reviewed_at") @db.Timestamptz
   rejectReason String?   @map("reject_reason")
-  /// Mốc được gửi đơn lại: thời điểm bị từ chối + 7 ngày (BR-67)
+  /// Mốc được gửi đơn lại: thời điểm bị từ chối + 24 giờ (BR-67).
+  /// Con số nằm ở `REAPPLY_AFTER_HOURS` trong applications/application-rules.ts;
+  /// bản 1.17 giảm từ 7 ngày xuống 24 giờ, lý do ghi trong nhật ký thay đổi.
   canReapplyAt DateTime? @map("can_reapply_at") @db.Timestamptz
 
   user       User  @relation("ApplicationOwner", fields: [userId], references: [id], onDelete: Cascade)
@@ -588,17 +597,20 @@ model MentoringSession {
   // --- Vết hết hạn (BR-45) ---
   expiredAt DateTime? @map("expired_at") @db.Timestamptz
 
-  // --- Đề xuất giờ khác (UC-19, UC-20, BR-46) ---
-  proposedStartAt   DateTime? @map("proposed_start_at") @db.Timestamptz
-  proposedEndAt     DateTime? @map("proposed_end_at") @db.Timestamptz
-  proposalExpiresAt DateTime? @map("proposal_expires_at") @db.Timestamptz
-  proposalNote      String?   @map("proposal_note")
+  // Bốn cột `proposal_*` của "đề xuất giờ khác" (UC-19, UC-20, BR-46) đã được
+  // xóa ở bản 1.18. Chúng chưa từng được ghi giá trị nào kể từ khi nghiệp vụ
+  // này bị cắt ở bản 1.6.
 
   // --- Vết hủy (UC-22, BR-49) ---
   cancelledAt       DateTime?  @map("cancelled_at") @db.Timestamptz
   cancelledByUserId String?    @map("cancelled_by_user_id") @db.Uuid
   cancelledByRole   ActorRole? @map("cancelled_by_role")
   cancelReason      String?    @map("cancel_reason")
+  /// BR-48b · true nếu lượt hủy diễn ra trong vòng 24 giờ trước giờ hẹn.
+  /// Hủy muộn vẫn được phép, nhưng được ghi nhận riêng và là cái duy nhất tính
+  /// vào bộ đếm cảnh báo của BR-51. Admin hủy theo BR-72 KHÔNG tính là hủy muộn
+  /// vì đó là thao tác quản trị, không phải hành vi của hai bên.
+  isLateCancel      Boolean    @default(false) @map("is_late_cancel")
 
   // --- Kết thúc (UC-23) ---
   completedAt       DateTime? @map("completed_at") @db.Timestamptz
@@ -619,6 +631,8 @@ model MentoringSession {
   @@index([menteeId, status])
   @@index([status, startAt])
   @@index([startAt])
+  /// BR-51 · Index riêng cho bộ đếm hủy muộn 30 ngày nằm trong migration SQL,
+  /// vì Prisma chưa khai báo được index có điều kiện (WHERE is_late_cancel).
   @@map("mentoring_sessions")
 }
 

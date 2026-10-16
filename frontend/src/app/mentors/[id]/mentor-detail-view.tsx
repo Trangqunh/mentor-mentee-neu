@@ -23,6 +23,7 @@ import {
   ACCEPTED_MODE_LABELS,
   EXPERIENCE_TYPE_LABELS,
   MENTOR_TYPE_LABELS,
+  MIN_REVIEWS_TO_PUBLISH_RATING,
   formatPeriod,
 } from '@/features/mentors/labels';
 import { api, ApiError, type MentorDetail } from '@/lib/api';
@@ -99,7 +100,7 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
             <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
               {mentor.ratingAvg !== null ? (
                 <span className="flex items-center gap-2">
-                  <Stars value={Math.round(mentor.ratingAvg)} />
+                  <Stars value={mentor.ratingAvg} />
                   <span className="font-semibold text-gray-900">
                     {mentor.ratingAvg.toFixed(1)}
                   </span>
@@ -110,7 +111,7 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
               ) : (
                 <span className="text-gray-500">
                   {mentor.ratingCount > 0
-                    ? `${mentor.ratingCount} đánh giá · chưa đủ 3 đánh giá để công bố điểm`
+                    ? `${mentor.ratingCount} đánh giá · chưa đủ ${MIN_REVIEWS_TO_PUBLISH_RATING} đánh giá để công bố điểm`
                     : 'Chưa có đánh giá'}
                 </span>
               )}
@@ -274,10 +275,7 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
                           : '—'}
                       </p>
                       <div className="mt-1.5 flex justify-center">
-                        <Stars
-                          value={Math.round(mentor.ratingAvg ?? 0)}
-                          size="lg"
-                        />
+                        <Stars value={mentor.ratingAvg ?? 0} size="lg" />
                       </div>
                       <p className="mt-1.5 text-sm text-gray-500">
                         {mentor.ratingCount} đánh giá
@@ -293,8 +291,8 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
 
                   {mentor.ratingAvg === null && (
                     <p className="mt-5 text-sm text-gray-500">
-                      Điểm trung bình chỉ được công bố khi Mentor có từ 3 đánh
-                      giá trở lên.
+                      Điểm trung bình chỉ được công bố khi Mentor có từ{' '}
+                      {MIN_REVIEWS_TO_PUBLISH_RATING} đánh giá trở lên.
                     </p>
                   )}
                 </Card>
@@ -405,7 +403,7 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
                   )}
                   {user && !user.emailVerified && (
                     <p className="mt-2 text-xs text-accent-600">
-                      Bạn cần xác thực email trước khi đặt lịch (BR-33).
+                      Bạn cần xác thực email trước khi đặt lịch.
                     </p>
                   )}
                 </>

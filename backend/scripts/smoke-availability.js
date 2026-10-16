@@ -197,21 +197,55 @@ async function cleanup() {
   );
 
   // =========================================================================
-  // BR-25 · Đúng một thời lượng trong 30 / 45 / 60
+  // BR-25 · Thoi luong la boi so cua 15 phut, trong khoang 30-120
+  //
+  // Tu ban 1.13 danh sach ba muc 30/45/60 duoc thay bang mot quy tac, nen 90 va
+  // 120 nay HOP LE. Truoc day 90 nam trong nhom bi tu choi.
   // =========================================================================
   console.log('\nBR-25 Thoi luong buoi');
-  for (const value of [30, 45, 60]) {
+  for (const value of [30, 45, 60, 75, 90, 105, 120]) {
     r = await call('PATCH', '/me/availability/config', {
       sessionDurationMinutes: value,
     });
     check(`nhan ${value} phut`, r.status === 200 && r.body?.sessionDurationMinutes === value);
   }
-  for (const value of [50, 15, 90, 0]) {
+
+  // 50 va 100: khong phai boi so cua 15. 15: duoi san. 150: vuot tran. 0: vo nghia
+  for (const value of [50, 100, 15, 150, 0]) {
     r = await call('PATCH', '/me/availability/config', {
       sessionDurationMinutes: value,
     });
     check(`tu choi ${value} phut`, r.status === 400, `status=${r.status}`);
   }
+
+  // =========================================================================
+  // BR-26 · Thoi gian nghi giua hai buoi
+  //
+  // Mac dinh 0 (cac buoi ke sat nhau). Boi so cua 5, trong khoang 0-30.
+  // =========================================================================
+  console.log('\nBR-26 Nghi giua hai buoi');
+
+  for (const value of [0, 5, 10, 15, 30]) {
+    r = await call('PATCH', '/me/availability/config', {
+      bufferMinutes: value,
+    });
+    check(
+      `nhan nghi ${value} phut`,
+      r.status === 200 && r.body?.bufferMinutes === value,
+      `status=${r.status} tra ve ${r.body?.bufferMinutes}`,
+    );
+  }
+
+  // 7 va 13: khong phai boi so cua 5. 35 va 60: vuot tran 30. -5: am
+  for (const value of [7, 13, 35, 60, -5]) {
+    r = await call('PATCH', '/me/availability/config', {
+      bufferMinutes: value,
+    });
+    check(`tu choi nghi ${value} phut`, r.status === 400, `status=${r.status}`);
+  }
+
+  // Dat ve 0 de cac phan sau tinh toan nhu truoc
+  await call('PATCH', '/me/availability/config', { bufferMinutes: 0 });
 
   // Đặt lại về 45 phút để tính toán ở các phần sau
   await call('PATCH', '/me/availability/config', {
@@ -242,6 +276,54 @@ async function cleanup() {
   );
   check('slotsPerWeek = 3', r.body?.slotsPerWeek === 3);
   const ruleId = r.body.rules[0].id;
+
+  // --- BR-26 · Khoang nghi lam giam so buoi, dung nhu tinh toan -------------
+  //
+  // Cung khung 19:00-21:30 (1140-1290, dai 150 phut), buoi 45 phut:
+  //
+  //   nghi 0 phut  -> 19:00, 19:45, 20:30 = 3 buoi (con du 15 phut)
+  //   nghi 15 phut -> buoc nhay 60 phut:
+  //                   t=1140 (19:00): 1140+45=1185 <= 1290  -> nhan
+  //                   t=1200 (20:00): 1200+45=1245 <= 1290  -> nhan
+  //                   t=1260 (21:00): 1260+45=1305 >  1290  -> dung
+  //                   = 2 buoi
+  //
+  // DIEM QUAN TRONG: buoi CUOI khong can khoang nghi theo sau. Buoi 20:00 ket
+  // thuc 20:45 va chi con 45 phut toi 21:30 — khong du cho 15 phut nghi cong
+  // mot buoi 45 phut nua, nhung ban than no van vua. Neu dieu kien dung cung
+  // cong khoang nghi thi no se bi loai oan va ket qua chi con 1 buoi.
+  r = await call('PATCH', '/me/availability/config', { bufferMinutes: 15 });
+  check(
+    'BR-26 nghi 15 phut: khung 150 phut / buoi 45 -> 2 buoi',
+    r.body?.rules?.[0]?.slotCount === 2,
+    `slotCount=${r.body?.rules?.[0]?.slotCount}`,
+  );
+  check('slotsPerWeek giam theo', r.body?.slotsPerWeek === 2);
+
+  // Kiem tren lich that, khong chi tren con so slotCount: cac moc gio phai
+  // cach nhau dung 60 phut (45 buoi + 15 nghi)
+  r = await call('GET', '/me/availability');
+  const bufDay = (r.body?.preview ?? []).find((d) => d.weekday === 2);
+  if (bufDay && bufDay.slots.length >= 2) {
+    const gap =
+      (new Date(bufDay.slots[1].startAt) - new Date(bufDay.slots[0].startAt)) /
+      60_000;
+    check(
+      'hai buoi lien nhau cach dung 60 phut (45 + 15 nghi)',
+      gap === 60,
+      `cach ${gap} phut`,
+    );
+    const len =
+      (new Date(bufDay.slots[0].endAt) - new Date(bufDay.slots[0].startAt)) /
+      60_000;
+    check('do dai buoi KHONG bi khoang nghi lam doi', len === 45, `${len} phut`);
+  } else {
+    check('co du lieu xem truoc de kiem khoang nghi', false, 'khong co slot');
+  }
+
+  // Tra ve 0 de cac phep kiem sau giu nguyen ky vong cu
+  r = await call('PATCH', '/me/availability/config', { bufferMinutes: 0 });
+  check('bo khoang nghi -> quay lai 3 buoi', r.body?.rules?.[0]?.slotCount === 3);
 
   r = await call('POST', '/me/availability/rules', {
     weekday: 2,
@@ -531,27 +613,91 @@ async function cleanup() {
     ].join(','),
   );
 
-  // BR-24 · Khung giờ lặp theo tuần: tập các thứ có lịch ở tuần này phải trùng
-  // tập các thứ có lịch ở tuần sau
-  const weekdaysInRange = (from, to) =>
-    [
-      ...new Set(
-        publicDays
-          .filter((d) => d.date >= from && d.date <= to)
-          .map((d) => d.weekday),
-      ),
-    ].sort();
-  const week1 = weekdaysInRange(todayVn(), addDays(todayVn(), 6));
-  const week2 = weekdaysInRange(addDays(todayVn(), 7), addDays(todayVn(), 13));
+  // BR-24 · Khung giờ lặp theo tuần.
+  //
+  // CA TEST NAY TRUOC DAY SO TRUC TIEP tap thu cua tuan nay voi tuan sau, va do
+  // ngay khi Mentor mau khai mot NGAY NGHI. Ma ngay nghi (BR-30) chinh la thu
+  // co y pha vo su lap lai hang tuan — nen assertion cu sai ve ban chat, giong
+  // kieu dem chinh xac so muc danh muc ma Admin duoc phep sua.
+  //
+  // Bat buoc dung: voi moi ngay KHONG phai ngay nghi, ngay do co lich khi va
+  // chi khi Mentor co khung gio cho thu do VA khung do du dai cho it nhat mot
+  // buoi. Doc khung gio va ngay nghi that tu database de khong phu thuoc vao
+  // viec Mentor mau dang khai gi.
+  const cfg = new Client({ connectionString: process.env.DATABASE_URL });
+  await cfg.connect();
+  let expectedWeekdays = new Set();
+  let dayOffDates = new Set();
+  try {
+    const prof = await cfg.query(
+      `select session_duration_minutes as dur, buffer_minutes as buf
+         from mentor_profiles where user_id = $1`,
+      [target.id],
+    );
+    const { dur, buf } = prof.rows[0];
+
+    const rules = await cfg.query(
+      `select weekday, start_minute, end_minute
+         from availability_rules where mentor_id = $1`,
+      [target.id],
+    );
+    // Cung phep chia o nhu backend: buoi cuoi khong can khoang nghi theo sau
+    for (const rule of rules.rows) {
+      const len = rule.end_minute - rule.start_minute;
+      const n = len < dur ? 0 : Math.floor((len + buf) / (dur + buf));
+      if (n > 0) expectedWeekdays.add(rule.weekday);
+    }
+
+    const ex = await cfg.query(
+      `select start_date, end_date
+         from availability_exceptions where mentor_id = $1`,
+      [target.id],
+    );
+    for (const row of ex.rows) {
+      let day = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+      }).format(row.start_date);
+      const last = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+      }).format(row.end_date);
+      for (let i = 0; day <= last && i <= 400; i += 1) {
+        dayOffDates.add(day);
+        day = addDays(day, 1);
+      }
+    }
+  } finally {
+    await cfg.end();
+  }
+
+  const datesWithSlots = new Set(publicDays.map((d) => d.date));
+  const mismatches = [];
+  for (let i = 0; i <= 13; i += 1) {
+    const date = addDays(todayVn(), i);
+    if (dayOffDates.has(date)) {
+      if (datesWithSlots.has(date)) mismatches.push(`${date} la ngay nghi ma van co lich`);
+      continue;
+    }
+    const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+    const expected = expectedWeekdays.has(weekday);
+    const actual = datesWithSlots.has(date);
+    if (expected !== actual) {
+      mismatches.push(`${date} thu=${weekday} mong doi=${expected} thuc te=${actual}`);
+    }
+  }
 
   check(
-    'BR-24 lich lap lai giong nhau giua hai tuan',
-    week2.length > 0 && week2.every((w) => week1.includes(w)),
-    `tuan nay=[${week1.join(',')}] tuan sau=[${week2.join(',')}]`,
+    'BR-24 lich lap dung theo thu trong 14 ngay, tru ngay nghi (BR-30)',
+    mismatches.length === 0,
+    mismatches.join(' | '),
   );
   check(
-    'moi thu trong tuan chi xuat hien mot lan moi tuan',
-    week1.length === new Set(week1).size,
+    'co it nhat mot thu co lich de phep kiem tren co nghia',
+    expectedWeekdays.size > 0,
+    `cac thu co khung: [${[...expectedWeekdays].sort().join(',')}]`,
+  );
+  check(
+    'moi ngay chi xuat hien mot lan trong ban xem truoc',
+    publicDays.length === datesWithSlots.size,
   );
   check(
     'mac dinh xem 14 ngay',

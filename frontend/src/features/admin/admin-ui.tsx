@@ -1,86 +1,64 @@
 'use client';
 
 import {
-  ArrowLeft,
   ChevronLeft,
   ChevronRight,
   Inbox,
   Loader2,
   RefreshCw,
 } from 'lucide-react';
-import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { Alert } from '@/components/ui/alert';
-import { Button, ButtonLink } from '@/components/ui/button';
-import { Badge, Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Field, Textarea } from '@/components/ui/field';
 import { Modal } from '@/components/ui/modal';
-import { useAuth } from '@/features/auth/auth-context';
 import { ADMIN_REASON_MAX, ADMIN_REASON_MIN } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 /**
- * Các mảnh dùng chung cho năm màn hình quản trị của M-15.
+ * Các mảnh dùng chung cho sáu màn hình quản trị con của M-15.
  *
- * Gom lại vì cả năm màn hình có cùng khung: chặn người không phải Admin, tiêu đề
- * kèm mã màn hình, nút tải lại, phân trang, và hộp thoại nhập lý do của BR-74.
+ * Gom lại vì cả sáu có cùng khung: tiêu đề kèm mã màn hình, nút tải lại, phân
+ * trang, và hộp thoại nhập lý do của BR-74.
  */
 
 /**
- * Khung chung của một màn hình quản trị.
+ * Tiêu đề và khung nội dung của một màn hình quản trị.
  *
- * Việc chặn ở phía giao diện chỉ để người dùng không thấy trang trống rồi tự hỏi
- * vì sao. Dữ liệu thật vẫn do `RolesGuard` ở backend bảo vệ.
+ * KHÔNG còn chứa: phép kiểm vai trò (nay ở `AdminGuard` của layout), khung trang
+ * với chiều rộng riêng (nay ở layout), và liên kết "← Khu vực quản trị" (cột danh
+ * mục bên trái đã luôn hiện nên không cần đường quay về nữa).
+ *
+ * Hai prop đã bỏ:
+ *   - `wide`: chiều rộng nay do layout quyết, nên ba màn hình từng đặt `wide` và
+ *     ba màn hình không đặt sẽ rộng bằng nhau — đó là điều đúng, vì khác nhau
+ *     giữa chúng chỉ là ngẫu nhiên lịch sử chứ không có lý do nào.
+ *   - `code`: mã A-xx không còn hiện trên giao diện. Nó là mã tra chéo với tài
+ *     liệu dành cho người viết báo cáo, còn với Quản trị viên thì chỉ là chữ lạ
+ *     chiếm chỗ ngay trên tiêu đề. Mã vẫn nằm trong chú thích đầu mỗi tệp màn
+ *     hình, nơi người đọc code cần tới nó.
  */
 export function AdminShell({
-  code,
   title,
   subtitle,
   loading,
   onReload,
   toolbar,
   children,
-  wide,
 }: {
-  code: string;
   title: string;
   subtitle: string;
   loading: boolean;
   onReload: () => void;
   toolbar?: ReactNode;
   children: ReactNode;
-  wide?: boolean;
 }) {
-  const { user } = useAuth();
-  const isAdmin = user?.roles.includes('ADMIN') ?? false;
-
-  if (!isAdmin) {
-    return (
-      <div className="mx-auto max-w-2xl px-4 py-20">
-        <Alert tone="error" title="Bạn không có quyền vào khu vực này">
-          Khu vực quản trị chỉ dành cho Quản trị viên.
-        </Alert>
-        <ButtonLink href="/" className="mt-6">
-          Về trang chủ
-        </ButtonLink>
-      </div>
-    );
-  }
-
   return (
-    <div className={cn('mx-auto px-4 py-10', wide ? 'max-w-5xl' : 'max-w-3xl')}>
-      <Link
-        href="/admin"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-neu-600 hover:underline"
-      >
-        <ArrowLeft className="size-4" aria-hidden />
-        Khu vực quản trị
-      </Link>
-
-      <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Badge>{code}</Badge>
-          <h1 className="mt-2 text-2xl font-semibold text-gray-900">{title}</h1>
+          <h1 className="text-2xl font-semibold text-gray-900">{title}</h1>
           <p className="mt-1 text-sm text-gray-600">{subtitle}</p>
         </div>
 
@@ -250,7 +228,7 @@ export function ReasonDialog({
           hint={
             <>
               {trimmed.length}/{ADMIN_REASON_MAX} ký tự · Mọi thao tác quản trị
-              đều được lưu vết cùng người thực hiện và thời điểm (BR-74)
+              đều được lưu vết cùng người thực hiện và thời điểm
             </>
           }
         >

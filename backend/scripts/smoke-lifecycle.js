@@ -58,6 +58,12 @@ const NEEDS = {
 
 const REASON = 'Minh co viec gia dinh dot xuat, xin loi ban that nhieu.';
 
+/**
+ * Ly do dai 10..29 ky tu: du cho huy som (BR-49 can 10) nhung KHONG du cho huy
+ * muon (BR-48b can 30). Dung de kiem dung nguong cao hon co hieu luc that.
+ */
+const SHORT_REASON = 'Minh co viec gap nhe.';
+
 // --- Tài khoản -------------------------------------------------------------
 
 function readOutbox() {
@@ -97,8 +103,9 @@ async function mentorIdByName(name) {
  * Đặt một buổi hẹn thật. Mentor bật tự động xác nhận thì buổi vào CONFIRMED luôn.
  *
  * `minHoursAhead` quan trọng với các ca thử hủy buổi: slot trống gần nhất chỉ
- * cần cách hiện tại 12 giờ (BR-28), nhưng hủy được thì cần còn tối thiểu 24 giờ
- * (BR-48). Lấy slot đầu tiên là rơi đúng vào khoảng giữa hai mốc đó.
+ * cần cách hiện tại 12 giờ (BR-28), còn mốc phân biệt hủy sớm với hủy muộn là
+ * 24 giờ (BR-48). Lấy slot đầu tiên là rơi đúng vào khoảng giữa hai mốc đó, tức
+ * là hủy sẽ bị tính là hủy muộn — nên các ca cần hủy sớm phải truyền 30 giờ.
  */
 async function book(
   menteeToken,
@@ -251,6 +258,49 @@ async function cleanup() {
   );
 
   // =========================================================================
+  section('BR-44 Mentor KHONG huy duoc yeu cau chua xac nhan');
+  // =========================================================================
+  //
+  // Mentor tu choi bang "Khong nhan" (reject), khong phai bang "Huy" (cancel).
+  // Neu cho huy thi: Mentee nhan thong bao sai (N-05 thay vi N-03), buoi roi
+  // vao CANCELLED thay vi REJECTED, va neu con duoi 24 gio thi Mentor bi ghi
+  // mot vet huy muon theo BR-51 cho viec tu choi mot buoi ho chua tung nhan.
+
+  r = await call(
+    'POST',
+    `/me/sessions/${s1.id}/cancel`,
+    { reason: REASON },
+    tokPending,
+  );
+  check(
+    'Mentor huy buoi PENDING -> 400',
+    r.status === 400,
+    `status=${r.status} msg=${r.body?.message}`,
+  );
+  check(
+    'thong bao chi duong sang "Khong nhan"',
+    /Không nhận/.test(r.body?.message ?? ''),
+    r.body?.message,
+  );
+
+  r = await call('GET', `/me/sessions/${s1.id}`, undefined, tokPending);
+  check(
+    'Mentor: canCancel = false nen giao dien an nut Huy',
+    r.body?.canCancel === false,
+    `canCancel=${r.body?.canCancel}`,
+  );
+  check('Mentor: cancelKind = null', r.body?.cancelKind === null);
+  check(
+    'Mentor: canRespond = true, van tu choi duoc',
+    r.body?.canRespond === true,
+  );
+
+  // Doi chieu: Mentee VAN huy duoc yeu cau cua chinh minh
+  r = await call('GET', `/me/sessions/${s1.id}`, undefined, A.token);
+  check('Mentee: canCancel = true', r.body?.canCancel === true);
+  check('Mentee: cancelKind = EARLY', r.body?.cancelKind === 'EARLY');
+
+  // =========================================================================
   section('UC-22 Mentee huy buoi dang cho');
   // =========================================================================
 
@@ -325,9 +375,11 @@ async function cleanup() {
   check('N-05 Mentee duoc thong bao', rows.rows.length === 1);
 
   // =========================================================================
-  section('BR-48 Chi huy duoc khi con toi thieu 24 gio');
+  section('BR-48b Huy muon trong vong 24 gio');
   // =========================================================================
 
+  // Tu ban 1.11, con duoi 24 gio KHONG con bi chan. Van huy duoc, nhung la "huy
+  // muon": ly do toi thieu 30 ky tu, co co isLateCancel, thong bao noi ro.
   const s3 = await book(A.token, idAuto, 'ONLINE', { minHoursAhead: 30 });
   await db.query(
     `update mentoring_sessions
@@ -337,15 +389,84 @@ async function cleanup() {
     [s3.id],
   );
 
-  r = await call('POST', `/me/sessions/${s3.id}/cancel`, { reason: REASON }, A.token);
+  r = await call('GET', `/me/sessions/${s3.id}`, undefined, A.token);
+  check('con 10 gio -> van canCancel = true', r.body?.canCancel === true);
   check(
-    'con 10 gio truoc gio hen -> 400',
-    r.status === 400 && /24/.test(r.body?.message ?? ''),
+    'con 10 gio -> cancelKind = LATE',
+    r.body?.cancelKind === 'LATE',
+    `cancelKind=${r.body?.cancelKind}`,
+  );
+
+  r = await call(
+    'POST',
+    `/me/sessions/${s3.id}/cancel`,
+    { reason: SHORT_REASON },
+    A.token,
+  );
+  check(
+    'huy muon voi ly do ngan -> 400',
+    r.status === 400 && /30/.test(r.body?.message ?? ''),
     `status=${r.status} msg=${r.body?.message}`,
   );
 
-  r = await call('GET', `/me/sessions/${s3.id}`, undefined, A.token);
-  check('co canCancel = false de giao dien khong hien nut Huy', r.body?.canCancel === false);
+  const LATE_REASON =
+    'Minh vua co viec gia dinh dot xuat phai ve que ngay toi nay, that long xin loi ban.';
+  r = await call(
+    'POST',
+    `/me/sessions/${s3.id}/cancel`,
+    { reason: LATE_REASON },
+    A.token,
+  );
+  check('huy muon thanh cong', r.status === 201, `status=${r.status}`);
+  check('trang thai chuyen CANCELLED', r.body?.status === 'CANCELLED');
+  check('ghi nhan isLateCancel = true', r.body?.isLateCancel === true);
+  check('het huy duoc nua', r.body?.cancelKind === null);
+
+  rows = await db.query(
+    `select title, body from notifications
+      where user_id = $1 and type = 'SESSION_CANCELLED'
+        and payload->>'sessionId' = $2`,
+    [idAuto, s3.id],
+  );
+  check(
+    'thong bao noi ro la huy sat gio',
+    /sát giờ/.test(rows.rows[0]?.title ?? '') &&
+      /24 giờ/.test(rows.rows[0]?.body ?? ''),
+    `title=${rows.rows[0]?.title}`,
+  );
+
+  // Doi chieu: huy som thi khong bi gan co
+  const s3b = await book(A.token, idAuto, 'ONLINE', { minHoursAhead: 30 });
+  r = await call('GET', `/me/sessions/${s3b.id}`, undefined, A.token);
+  check('con hon 24 gio -> cancelKind = EARLY', r.body?.cancelKind === 'EARLY');
+
+  r = await call('POST', `/me/sessions/${s3b.id}/cancel`, { reason: REASON }, A.token);
+  check('huy som chi can 10 ky tu', r.status === 201, `status=${r.status}`);
+  check('huy som khong phai huy muon', r.body?.isLateCancel === false);
+
+  // =========================================================================
+  section('E2 Gio hen da troi qua thi khong huy duoc');
+  // =========================================================================
+
+  const s3c = await book(A.token, idAuto, 'ONLINE', { minHoursAhead: 30 });
+  await db.query(
+    `update mentoring_sessions
+        set start_at = now() - interval '30 minutes',
+            end_at   = now() + interval '15 minutes'
+      where id = $1`,
+    [s3c.id],
+  );
+
+  r = await call('POST', `/me/sessions/${s3c.id}/cancel`, { reason: REASON }, A.token);
+  check(
+    'gio hen da troi qua -> 400',
+    r.status === 400 && /trôi qua/.test(r.body?.message ?? ''),
+    `status=${r.status} msg=${r.body?.message}`,
+  );
+
+  r = await call('GET', `/me/sessions/${s3c.id}`, undefined, A.token);
+  check('canCancel = false', r.body?.canCancel === false);
+  check('cancelKind = null', r.body?.cancelKind === null);
 
   // =========================================================================
   section('Ngoai le E3 Hai ben cung bam huy cung luc');

@@ -116,6 +116,22 @@ export class AdminUserDto {
   mentorSessionCount!: number;
 
   @ApiProperty({
+    description:
+      'BR-51 · Số lượt người này hủy MUỘN (trong vòng 24 giờ trước giờ hẹn) ' +
+      'trong 30 ngày gần nhất. Hủy sớm không tính vào đây vì đó là việc bình ' +
+      'thường. Đạt ngưỡng cảnh báo thì giao diện nêu rõ, nhưng hệ thống KHÔNG ' +
+      'tự động xử phạt — quyết định vẫn thuộc Quản trị viên',
+  })
+  lateCancelCount30d!: number;
+
+  @ApiProperty({
+    description:
+      'BR-51 · Đã đạt ngưỡng cảnh báo chưa. Tính ở backend để mọi nơi dùng ' +
+      'cùng một ngưỡng',
+  })
+  hasLateCancelWarning!: boolean;
+
+  @ApiProperty({
     enum: MentorStatus,
     nullable: true,
     description: 'Trạng thái hồ sơ Mentor. Null khi người dùng chưa khai hồ sơ',
@@ -415,4 +431,137 @@ export class AdminCatalogItemDto {
       'Số hồ sơ đang dùng mục này. Dùng để cảnh báo trước khi ngưng sử dụng',
   })
   usageCount!: number;
+}
+
+// ---------------------------------------------------------------------------
+// A-01 · Bảng điều khiển
+// ---------------------------------------------------------------------------
+
+/**
+ * Một việc đang chờ Quản trị viên xử lý.
+ *
+ * Năm mục ở {@link AdminDashboardDto.todo} dùng chung hình dạng này vì màn hình
+ * hiện cả năm theo cùng một cách: con số, nhãn, và đường dẫn tới màn hình đã lọc
+ * sẵn. Trả cả `href` từ server thay vì để giao diện tự ghép, nhờ vậy khi đổi bộ
+ * lọc của A-02 hay A-05 thì chỉ có một chỗ phải sửa.
+ */
+export class AdminTodoItemDto {
+  @ApiProperty({ example: 'pendingApplications' }) key!: string;
+  @ApiProperty({ example: 'Đơn đăng ký Mentor chờ xét' }) label!: string;
+  @ApiProperty() count!: number;
+
+  @ApiProperty({
+    example: '/admin/applications?status=PENDING',
+    description: 'Màn hình xử lý việc này, kèm bộ lọc đã đặt sẵn',
+  })
+  href!: string;
+
+  @ApiProperty({
+    nullable: true,
+    description:
+      'Thời điểm của mục chờ lâu nhất trong nhóm, để biết việc đã tồn bao lâu. ' +
+      'null khi nhóm không còn việc nào hoặc khi mốc đó không có ý nghĩa.',
+  })
+  oldestAt!: string | null;
+}
+
+/** BR-51 · Một người dùng đã đạt ngưỡng hủy muộn trong 30 ngày gần nhất */
+export class AdminLateCancelWarningDto {
+  @ApiProperty() userId!: string;
+  @ApiProperty() fullName!: string;
+  @ApiProperty({ description: 'Số lượt hủy muộn trong 30 ngày gần nhất' })
+  lateCancelCount!: number;
+  @ApiProperty({ description: 'Lượt hủy muộn gần nhất' })
+  lastCancelledAt!: string;
+}
+
+/**
+ * A-01 · Bảng điều khiển quản trị.
+ *
+ * Chia làm hai phần có mục đích khác nhau, và thứ tự đó là có chủ đích:
+ *
+ *   1. `todo` và `lateCancelWarnings` — VIỆC CẦN LÀM. Đây là lý do chính để có
+ *      màn hình này: trước đó không có chỗ nào cho Quản trị viên biết hệ thống
+ *      đang chờ mình xử lý gì, nên muốn biết có đơn mới hay không thì phải mở
+ *      từng màn hình ra xem.
+ *   2. `users`, `mentors`, `sessions`, `reviews` — TÌNH HÌNH CHUNG. Số liệu để
+ *      nắm quy mô hệ thống.
+ *
+ * Mọi con số đều đếm trực tiếp từ các bảng gốc tại thời điểm gọi, không có bảng
+ * tổng hợp nào được giữ sẵn. Với quy mô của đề tài thì cách này luôn đúng và
+ * không phải lo đồng bộ; nếu sau này dữ liệu lớn lên thì mới cần tính trước.
+ */
+export class AdminDashboardDto {
+  @ApiProperty({ description: 'Thời điểm số liệu được tính' })
+  generatedAt!: string;
+
+  @ApiProperty({ type: AdminTodoItemDto, isArray: true })
+  todo!: AdminTodoItemDto[];
+
+  @ApiProperty({
+    type: AdminLateCancelWarningDto,
+    isArray: true,
+    description:
+      'BR-51 · Người dùng đạt ngưỡng hủy muộn. Hệ thống KHÔNG tự xử phạt, đây ' +
+      'chỉ là danh sách để Quản trị viên xem xét.',
+  })
+  lateCancelWarnings!: AdminLateCancelWarningDto[];
+
+  @ApiProperty({ description: 'Ngưỡng sinh cảnh báo của BR-51' })
+  lateCancelThreshold!: number;
+
+  @ApiProperty({ description: 'Độ dài cửa sổ đếm của BR-51, tính theo ngày' })
+  lateCancelWindowDays!: number;
+
+  @ApiProperty({
+    description:
+      'Tổng số người dùng, số đang hoạt động, số bị khóa, số mới trong 7 ngày, ' +
+      'và số người theo từng vai trò. Một người có thể mang nhiều vai trò nên ' +
+      'tổng của `byRole` lớn hơn `total` là bình thường.',
+    example: {
+      total: 17,
+      active: 16,
+      locked: 1,
+      newLast7Days: 3,
+      byRole: { MENTEE: 16, MENTOR: 12, ADMIN: 1 },
+    },
+  })
+  users!: {
+    total: number;
+    active: number;
+    locked: number;
+    newLast7Days: number;
+    byRole: Record<string, number>;
+  };
+
+  @ApiProperty({
+    description: 'Số hồ sơ Mentor theo từng trạng thái của máy trạng thái 5.3',
+    example: { DRAFT: 2, PENDING: 1, ACTIVE: 12, SUSPENDED: 1, REVOKED: 0 },
+  })
+  mentors!: { byStatus: Record<string, number> };
+
+  @ApiProperty({
+    description:
+      'Số buổi theo trạng thái trên toàn hệ thống, cộng hai con số theo thời ' +
+      'gian: buổi sắp diễn ra trong 7 ngày tới, và buổi đã hoàn thành trong 30 ' +
+      'ngày qua.',
+    example: {
+      byStatus: { PENDING: 3, CONFIRMED: 8, COMPLETED: 24, CANCELLED: 5 },
+      upcomingNext7Days: 6,
+      completedLast30Days: 11,
+    },
+  })
+  sessions!: {
+    byStatus: Record<string, number>;
+    upcomingNext7Days: number;
+    completedLast30Days: number;
+  };
+
+  @ApiProperty({
+    description:
+      '`hidden` là số đánh giá đang bị ẩn (BR-61). `visible` là số còn hiện ' +
+      'công khai và đang được tính vào điểm Mentor.',
+    example: { total: 30, visible: 28, hidden: 2 },
+  })
+  reviews!: { total: number; visible: number; hidden: number };
 }

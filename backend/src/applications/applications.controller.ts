@@ -64,7 +64,7 @@ export class MyApplicationController {
     summary: 'Gửi đơn đăng ký làm Mentor (UC-26)',
     description:
       'Chỉ gửi được khi hồ sơ thỏa toàn bộ BR-14 (BR-65), chưa có đơn nào đang ' +
-      'chờ (BR-64), chưa là Mentor (BR-69), và đã qua 7 ngày nếu từng bị từ chối ' +
+      'chờ (BR-64), chưa là Mentor (BR-69), và đã qua 24 giờ nếu từng bị từ chối ' +
       '(BR-67). Đơn lưu bản chụp hồ sơ dạng JSON tại thời điểm gửi (BR-66).',
   })
   @ApiCreatedResponse({ type: ApplicationDto })
@@ -129,8 +129,8 @@ export class AdminApplicationsController {
     summary: 'Từ chối đơn (UC-27, BR-67)',
     description:
       'Bắt buộc nêu lý do. Hồ sơ Mentor quay về DRAFT để người dùng bổ sung. ' +
-      'Người bị từ chối được nộp lại sau 7 ngày, mốc này ghi vào đơn và gửi kèm ' +
-      'trong thông báo.',
+      'Người bị từ chối được nộp lại sau 24 giờ, mốc này ghi vào đơn và gửi kèm ' +
+      'trong thông báo (kèm cả giờ, không chỉ ngày).',
   })
   @ApiCreatedResponse({ type: ApplicationDto })
   @ApiBadRequestResponse({ description: 'Thiếu lý do từ chối' })

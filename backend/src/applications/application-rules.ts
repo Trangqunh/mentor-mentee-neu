@@ -7,8 +7,25 @@
  * thì giao diện mở nút Gửi đơn mà server lại từ chối, hoặc ngược lại.
  */
 
-/** BR-67 · Bị từ chối thì được nộp lại sau 7 ngày */
-export const REAPPLY_AFTER_DAYS = 7;
+/**
+ * BR-67 · Bị từ chối thì được nộp lại sau 24 giờ.
+ *
+ * VÌ SAO CÓ MỐC CHỜ: BR-64 đã chặn hai đơn cùng chờ xét, nhưng không có mốc này
+ * thì người bị từ chối nộp lại được ngay giây sau, với hồ sơ y nguyên — Admin
+ * rơi vào vòng xét đi xét lại cùng một hồ sơ, và việc nộp lại liên tục thành
+ * một cách gây áp lực lên người xét.
+ *
+ * VÌ SAO LÀ 24 GIỜ, KHÔNG PHẢI 7 NGÀY (đổi ở bản 1.17): bản đầu đặt 7 ngày mà
+ * không ghi lý do. Mốc đó phạt cả người hợp tác: lý do từ chối là bắt buộc và
+ * hộp thoại còn yêu cầu Admin "nêu cụ thể cần bổ sung gì để lần sau họ làm
+ * đúng" — tức là hệ thống mong người ta sửa rồi quay lại, xong lại chặn họ một
+ * tuần. Người sửa xong trong mười lăm phút bị đối xử y như người không sửa gì.
+ *
+ * 24 giờ giữ được mục tiêu chống nộp lại máy móc, mà vẫn đủ ngắn để người thật
+ * sự bổ sung hồ sơ không bỏ cuộc. Đo bằng GIỜ chứ không bằng ngày để mốc là một
+ * thời điểm cụ thể, không nhập nhằng "từ đầu ngày hôm sau".
+ */
+export const REAPPLY_AFTER_HOURS = 24;
 
 /** Lý do muốn trở thành Mentor */
 export const MOTIVATION_MIN = 50;
@@ -89,5 +106,5 @@ export function missingRequirements(eligibility: MentorEligibility): string[] {
 
 /** BR-67 · Mốc được nộp đơn lại sau khi bị từ chối */
 export function reapplyAt(rejectedAt: Date): Date {
-  return new Date(rejectedAt.getTime() + REAPPLY_AFTER_DAYS * 86_400_000);
+  return new Date(rejectedAt.getTime() + REAPPLY_AFTER_HOURS * 3_600_000);
 }

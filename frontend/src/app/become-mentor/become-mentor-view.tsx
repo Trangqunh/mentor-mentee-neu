@@ -17,7 +17,7 @@ import { Badge, Card } from '@/components/ui/card';
 import { Field, Textarea } from '@/components/ui/field';
 import { useAuth } from '@/features/auth/auth-context';
 import { formatDate } from '@/features/mentors/labels';
-import { cn } from '@/lib/utils';
+import { cn, formatDateTime } from '@/lib/utils';
 import {
   ApiError,
   api,
@@ -219,11 +219,14 @@ export function BecomeMentorView() {
             </p>
           )}
 
+          {/* Hiện cả GIỜ, không chỉ ngày. Quy định là 24 giờ (BR-67), nên bị
+              từ chối lúc 20:00 thì được nộp lại 20:00 hôm sau — chỉ hiện ngày
+              sẽ làm người dùng thử lúc 8 giờ sáng rồi bị chặn mà không hiểu. */}
           {latest.canReapplyAt && (
             <p className="mt-3 text-sm text-gray-600">
-              Bạn được nộp lại từ ngày{' '}
-              <strong>{formatDate(latest.canReapplyAt)}</strong>. Trong lúc chờ,
-              bạn bổ sung hồ sơ theo lý do trên nhé.
+              Bạn được nộp lại sau{' '}
+              <strong>{formatDateTime(latest.canReapplyAt)}</strong>. Trong lúc
+              chờ, bạn bổ sung hồ sơ theo đúng góp ý ở trên nhé.
             </p>
           )}
 
@@ -246,10 +249,7 @@ export function BecomeMentorView() {
       {state && !state.isMentor && (
         <Card className="mt-6 p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="font-semibold text-gray-900">
-              Điều kiện gửi đơn
-              <span className="ml-2 text-sm font-normal text-gray-500">BR-14</span>
-            </h2>
+            <h2 className="font-semibold text-gray-900">Điều kiện gửi đơn</h2>
             <span className="text-sm text-gray-600">
               {REQUIREMENTS.filter((r) => state.eligibility[r.key]).length}/
               {REQUIREMENTS.length} điều kiện

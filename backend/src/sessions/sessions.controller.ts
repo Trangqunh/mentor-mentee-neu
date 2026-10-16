@@ -105,15 +105,23 @@ export class SessionsController {
   @ApiOperation({
     summary: 'Hủy buổi hẹn (UC-22)',
     description:
-      'Cả Mentee và Mentor đều hủy được. Chỉ hủy khi buổi đang chờ hoặc đã xác ' +
-      'nhận VÀ còn tối thiểu 24 giờ trước giờ hẹn (BR-48). Bắt buộc nêu lý do ' +
-      'từ 10 ký tự, lý do được gửi cho bên còn lại (BR-49). Khung giờ trở lại ' +
-      'trống ngay (BR-50). Hệ thống KHÔNG hỗ trợ đổi giờ — muốn đổi thì hủy rồi ' +
-      'đặt lại (BR-56).',
+      'Cả Mentee và Mentor đều hủy được, khi buổi đang chờ hoặc đã xác nhận VÀ ' +
+      'giờ hẹn chưa trôi qua (BR-48).\n\n' +
+      'CÓ HAI MỨC ĐỘ, xem trường `cancelKind` của buổi hẹn:\n' +
+      '- `EARLY` (còn ≥ 24 giờ): lý do tối thiểu 10 ký tự (BR-49).\n' +
+      '- `LATE` (còn dưới 24 giờ): vẫn hủy được, nhưng lý do tối thiểu 30 ký ' +
+      'tự, thông báo gửi bên còn lại nêu rõ là hủy sát giờ, và cờ ' +
+      '`isLateCancel` được bật để tính vào cảnh báo BR-51 (BR-48b).\n\n' +
+      'Mốc 24 giờ KHÔNG chặn việc hủy — chặn chỉ làm bên còn lại không được ' +
+      'báo trước, xem nhật ký thay đổi bản 1.11 của tài liệu nghiệp vụ.\n\n' +
+      'Khung giờ trở lại trống ngay (BR-50). Hệ thống KHÔNG hỗ trợ đổi giờ — ' +
+      'muốn đổi thì hủy rồi đặt lại (BR-56).',
   })
   @ApiOkResponse({ type: SessionItemDto })
   @ApiBadRequestResponse({
-    description: 'Còn dưới 24 giờ, hoặc lý do quá ngắn',
+    description:
+      'Giờ hẹn đã trôi qua, hoặc lý do quá ngắn (10 ký tự với hủy sớm, 30 với ' +
+      'hủy muộn)',
   })
   @ApiNotFoundResponse({ description: 'Không tham gia buổi hẹn này' })
   @ApiConflictResponse({

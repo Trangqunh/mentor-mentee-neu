@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { checkEligibility } from '../applications/application-rules';
 import { PrismaService } from '../prisma/prisma.service';
+import { MIN_REVIEWS_TO_PUBLISH_RATING } from '../reviews/review-rules';
 import {
   MAX_TOPICS,
   type MentorProfileDto,
@@ -35,6 +36,11 @@ export class MentorProfileService {
         mentorProfile: {
           select: {
             status: true,
+            // Vết đổi trạng thái (BR-74). Cần ở đây vì Mentor phải biết VÌ SAO
+            // hồ sơ của mình bị tạm ngưng hay bị thu hồi — xem ghi chú ở phần
+            // dựng kết quả bên dưới.
+            statusChangedAt: true,
+            statusReason: true,
             mentorType: true,
             headline: true,
             bio: true,
@@ -100,9 +106,32 @@ export class MentorProfileService {
       activeTopicCount: topics.filter((t) => t.isActive).length,
     });
 
+    // QĐ-12 nói Admin kiểm duyệt bằng cách đổi TRẠNG THÁI, không bằng cách sửa
+    // nội dung của người khác. Lập luận đó chỉ đứng được nếu người bị áp dụng
+    // biết mình bị gì và vì sao: tạm ngưng kèm lý do thì Mentor tự sửa được,
+    // còn tạm ngưng không nói gì thì họ chỉ thấy hồ sơ biến khỏi tìm kiếm mà
+    // không biết phải làm gì tiếp.
+    //
+    // Chỉ trả lý do ở SUSPENDED và REVOKED. Hai trạng thái khác cũng có thể còn
+    // `statusReason` trong database nhưng không nên hiện:
+    //   - ACTIVE sau khi được kích hoạt lại: lý do là câu cố định do hệ thống
+    //     sinh ("Được Quản trị viên kích hoạt lại."), hiện lên thành nhiễu.
+    //   - DRAFT, PENDING: chưa từng có hành động quản trị nào.
+    //
+    // KHÔNG trả tên Quản trị viên đã thao tác, dù dữ liệu có sẵn. Với người bị
+    // áp dụng thì bên ra quyết định là "Quản trị viên" của hệ thống, không phải
+    // một cá nhân — chỉ tên ra chỉ mời gọi va chạm cá nhân mà không giúp họ sửa
+    // được gì. Tên vẫn lưu đầy đủ và vẫn hiện ở A-03 để truy vết nội bộ.
+    const showStatusReason =
+      p?.status === 'SUSPENDED' || p?.status === 'REVOKED';
+
     return {
       exists: p !== null,
       status: p?.status ?? 'DRAFT',
+      statusReason: showStatusReason ? p.statusReason : null,
+      statusChangedAt: showStatusReason
+        ? (p.statusChangedAt?.toISOString() ?? null)
+        : null,
       fullName: user.fullName,
       avatarUrl: user.avatarUrl,
       mentorType: p?.mentorType ?? null,
@@ -117,9 +146,14 @@ export class MentorProfileService {
       skills,
       experiences,
       topics,
-      // BR-23 · Dưới 3 đánh giá thì không công bố điểm
+      // BR-23 · Chưa đủ số đánh giá tối thiểu thì không công bố điểm. Dùng hằng
+      // số chung với module đánh giá để đổi ngưỡng ở một chỗ là đủ.
       ratingAvg:
-        p && p.ratingCount >= 3 && p.ratingAvg ? Number(p.ratingAvg) : null,
+        p &&
+        p.ratingCount >= MIN_REVIEWS_TO_PUBLISH_RATING &&
+        p.ratingAvg !== null
+          ? Number(p.ratingAvg)
+          : null,
       ratingCount: p?.ratingCount ?? 0,
       completedSessionCount: p?.completedSessionCount ?? 0,
       eligibility,

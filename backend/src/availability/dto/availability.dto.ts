@@ -14,8 +14,50 @@ import {
 } from 'class-validator';
 import { AcceptedMode } from '../../generated/prisma/enums';
 
-/** BR-25 · Ba mức thời lượng cho phép */
-export const ALLOWED_DURATIONS = [30, 45, 60] as const;
+/**
+ * BR-25 · Thời lượng một buổi: bội số của 15 phút, trong khoảng 30–120 phút.
+ *
+ * Bản trước chỉ cho đúng ba mức 30 / 45 / 60. Ba con số đó là lựa chọn ban đầu
+ * của đề tài, không phải một ràng buộc nghiệp vụ nào — và nó chặn những nhu cầu
+ * hợp lý: buổi 90 phút để review CV kỹ, hay buổi 120 phút cho một phiên luyện
+ * phỏng vấn đầy đủ.
+ *
+ * Nay quy tắc thay cho danh sách: thay vì liệt kê từng con số, chỉ cần nêu
+ * điều kiện. Cách này nới được phạm vi mà vẫn giữ nguyên hai thứ quan trọng —
+ * các mức vẫn rời rạc nên giao diện hiện được thành danh sách chọn, và vẫn khai
+ * được thành một ràng buộc CHECK trong database.
+ *
+ * Giới hạn trên 120 phút là có chủ đích: một buổi mentoring dài hơn hai tiếng
+ * thì nên tách thành hai buổi, cho cả hai bên cơ hội dừng lại.
+ */
+export const DURATION_MIN = 30;
+export const DURATION_MAX = 120;
+export const DURATION_STEP = 15;
+
+/** Các mức thời lượng hợp lệ, suy ra từ quy tắc trên: 30, 45, … 120 */
+export const ALLOWED_DURATIONS: number[] = Array.from(
+  { length: (DURATION_MAX - DURATION_MIN) / DURATION_STEP + 1 },
+  (_, i) => DURATION_MIN + i * DURATION_STEP,
+);
+
+/**
+ * BR-26 · Thời gian nghỉ giữa hai buổi liền nhau: bội số của 5 phút, 0–30.
+ *
+ * Mặc định 0, tức là các buổi kề sát nhau — đúng hành vi trước bản 1.14, nên
+ * không Mentor nào bị đổi lịch mà không hay.
+ *
+ * Trần 30 phút có chủ đích: cần nghỉ dài hơn thế thì đó không còn là khoảng đệm
+ * giữa hai buổi, mà là hai khoảng rảnh riêng — khai thành hai khung giờ rời
+ * nhau sẽ diễn đạt đúng ý hơn.
+ */
+export const BUFFER_MIN = 0;
+export const BUFFER_MAX = 30;
+export const BUFFER_STEP = 5;
+
+export const ALLOWED_BUFFERS: number[] = Array.from(
+  { length: (BUFFER_MAX - BUFFER_MIN) / BUFFER_STEP + 1 },
+  (_, i) => BUFFER_MIN + i * BUFFER_STEP,
+);
 
 /** Số phút trong một ngày, dùng để chặn giờ vượt quá nửa đêm */
 export const MINUTES_PER_DAY = 1440;
@@ -37,15 +79,37 @@ export class UpdateAvailabilityConfigDto {
     enum: ALLOWED_DURATIONS,
     example: 45,
     description:
-      'Thời lượng cố định cho mọi buổi của mentor (BR-25). Đổi thời lượng ' +
-      'không làm thay đổi các buổi đã đặt (BR-32b).',
+      `Thời lượng cố định cho mọi buổi của mentor: bội số của ${DURATION_STEP} ` +
+      `phút, từ ${DURATION_MIN} đến ${DURATION_MAX} phút (BR-25). Đổi thời ` +
+      'lượng không làm thay đổi các buổi đã đặt (BR-32b).',
   })
   @IsOptional()
   @Type(() => Number)
   @IsIn(ALLOWED_DURATIONS, {
-    message: 'Thời lượng buổi chỉ được là 30, 45 hoặc 60 phút',
+    message:
+      `Thời lượng buổi phải là bội số của ${DURATION_STEP} phút, trong khoảng ` +
+      `${DURATION_MIN}–${DURATION_MAX} phút. Ví dụ: ${ALLOWED_DURATIONS.join(', ')}.`,
   })
   sessionDurationMinutes?: number;
+
+  @ApiPropertyOptional({
+    enum: ALLOWED_BUFFERS,
+    example: 15,
+    description:
+      `Thời gian nghỉ giữa hai buổi liền nhau: bội số của ${BUFFER_STEP} phút, ` +
+      `từ ${BUFFER_MIN} đến ${BUFFER_MAX} phút (BR-26). Mặc định 0 = các buổi ` +
+      'kề sát nhau. Chỉ ảnh hưởng tới các mốc giờ hệ thống mở ra cho Mentee, ' +
+      'không ảnh hưởng độ dài buổi; buổi cuối trong khung KHÔNG cần khoảng ' +
+      'nghỉ theo sau. Đổi khoảng nghỉ không làm thay đổi các buổi đã đặt.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn(ALLOWED_BUFFERS, {
+    message:
+      `Thời gian nghỉ phải là bội số của ${BUFFER_STEP} phút, trong khoảng ` +
+      `${BUFFER_MIN}–${BUFFER_MAX} phút. Ví dụ: ${ALLOWED_BUFFERS.join(', ')}.`,
+  })
+  bufferMinutes?: number;
 
   @ApiPropertyOptional({
     enum: AcceptedMode,
@@ -212,6 +276,13 @@ export class AvailabilityDto {
   @ApiProperty({ example: 'ACTIVE' }) status!: string;
 
   @ApiProperty({ example: 45 }) sessionDurationMinutes!: number;
+
+  @ApiProperty({
+    example: 15,
+    description:
+      'BR-26 · Thời gian nghỉ giữa hai buổi liền nhau. 0 = các buổi kề sát nhau',
+  })
+  bufferMinutes!: number;
   @ApiProperty({ enum: AcceptedMode }) acceptedMode!: AcceptedMode;
   @ApiProperty({ nullable: true }) defaultMeetingUrl!: string | null;
   @ApiProperty({ nullable: true }) defaultLocation!: string | null;

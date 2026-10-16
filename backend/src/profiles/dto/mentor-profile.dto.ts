@@ -16,6 +16,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { ExperienceType, MentorType } from '../../generated/prisma/enums';
+import { MIN_REVIEWS_TO_PUBLISH_RATING } from '../../reviews/review-rules';
 
 /** Cắt khoảng trắng, chuỗi rỗng thành null */
 const trimToNull = () =>
@@ -265,6 +266,23 @@ export class MentorProfileDto {
   })
   status!: string;
 
+  @ApiProperty({
+    nullable: true,
+    description:
+      'Lý do Quản trị viên tạm ngưng hoặc thu hồi vai trò Mentor (BR-71, ' +
+      'BR-74). Chỉ có giá trị khi `status` là SUSPENDED hoặc REVOKED; các ' +
+      'trạng thái khác luôn null. Không kèm tên Quản trị viên đã thao tác.',
+  })
+  statusReason!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    description:
+      'Thời điểm trạng thái bị đổi. Đi cùng `statusReason` nên cũng chỉ có ' +
+      'giá trị ở SUSPENDED và REVOKED.',
+  })
+  statusChangedAt!: string | null;
+
   @ApiProperty() fullName!: string;
   @ApiProperty({ nullable: true }) avatarUrl!: string | null;
 
@@ -289,7 +307,7 @@ export class MentorProfileDto {
 
   @ApiProperty({
     nullable: true,
-    description: 'Điểm trung bình, null khi chưa đủ 3 đánh giá (BR-23)',
+    description: `Điểm trung bình, null khi chưa đủ ${MIN_REVIEWS_TO_PUBLISH_RATING} đánh giá (BR-23)`,
   })
   ratingAvg!: number | null;
   @ApiProperty() ratingCount!: number;

@@ -14,6 +14,7 @@ import {
 } from './dto/availability.dto';
 import {
   addDays,
+  countSlots,
   SlotService,
   todayInVietnam,
   vnDateAndMinute,
@@ -58,6 +59,7 @@ export class AvailabilityService {
       select: {
         status: true,
         sessionDurationMinutes: true,
+        bufferMinutes: true,
         acceptedMode: true,
         defaultMeetingUrl: true,
         defaultLocation: true,
@@ -72,6 +74,7 @@ export class AvailabilityService {
         hasMentorProfile: false,
         status: 'DRAFT',
         sessionDurationMinutes: 60,
+        bufferMinutes: 0,
         acceptedMode: AcceptedMode.ONLINE,
         defaultMeetingUrl: null,
         defaultLocation: null,
@@ -112,16 +115,19 @@ export class AvailabilityService {
       ]);
 
     const duration = profile.sessionDurationMinutes;
+    const buffer = profile.bufferMinutes;
     const withCount = rules.map((r) => ({
       ...r,
-      // Đúng phép chia ô của BR-27: phần dư cuối khung bị bỏ
-      slotCount: Math.floor((r.endMinute - r.startMinute) / duration),
+      // Dùng chính hàm mà vòng sinh slot dùng, để con số hiện trên giao diện
+      // không bao giờ lệch số buổi thật sự mở ra (BR-26, BR-27)
+      slotCount: countSlots(r.endMinute - r.startMinute, duration, buffer),
     }));
 
     return {
       hasMentorProfile: true,
       status: profile.status,
       sessionDurationMinutes: duration,
+      bufferMinutes: buffer,
       acceptedMode: profile.acceptedMode,
       defaultMeetingUrl: profile.defaultMeetingUrl,
       defaultLocation: profile.defaultLocation,
@@ -186,6 +192,12 @@ export class AvailabilityService {
       data: {
         ...(dto.sessionDurationMinutes !== undefined && {
           sessionDurationMinutes: dto.sessionDurationMinutes,
+        }),
+        // BR-26 · Đổi khoảng nghỉ cũng không sửa và không xóa khung giờ nào,
+        // cùng nguyên tắc với việc đổi thời lượng. Khung nào hóa ra không còn
+        // đủ chỗ sẽ có slotCount thấp hơn và giao diện tự nói ra.
+        ...(dto.bufferMinutes !== undefined && {
+          bufferMinutes: dto.bufferMinutes,
         }),
         acceptedMode: mode,
         // Hình thức không nhận nữa thì xóa thông tin kèm theo, tránh để dữ liệu
@@ -379,7 +391,8 @@ export class AvailabilityService {
       this.prisma.mentoringSession.findMany({
         where: {
           mentorId: userId,
-          status: { in: ['PENDING', 'CONFIRMED', 'RESCHEDULE_PROPOSED'] },
+          // Cùng hai trạng thái "đang chiếm giờ" mà slot.service.ts dùng
+          status: { in: ['PENDING', 'CONFIRMED'] },
           startAt: { gt: now },
         },
         select: { startAt: true, endAt: true },

@@ -1,6 +1,7 @@
 'use client';
 
 import { KeyRound, Lock, LockOpen, Search, ShieldCheck } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Avatar } from '@/components/ui/avatar';
@@ -17,6 +18,7 @@ import {
   ReasonDialog,
 } from '@/features/admin/admin-ui';
 import { useAdminData } from '@/features/admin/use-admin-data';
+import { useInitialFilter } from '@/features/admin/use-initial-filter';
 import { useAuth } from '@/features/auth/auth-context';
 import { formatDate } from '@/features/mentors/labels';
 import {
@@ -33,6 +35,10 @@ const ROLE_LABELS: Record<UserRole, string> = {
   ADMIN: 'Quản trị viên',
 };
 
+/** Giá trị hợp lệ của hai bộ lọc, dùng để lọc lại giá trị đến từ query string */
+const USER_ROLES = ['MENTEE', 'MENTOR', 'ADMIN'] as const satisfies readonly UserRole[];
+const USER_STATUSES = ['ACTIVE', 'LOCKED'] as const satisfies readonly UserStatus[];
+
 /**
  * A-02 · Quản lý người dùng (M-15).
  *
@@ -47,10 +53,18 @@ export function AdminUsersView() {
   const { user: me } = useAuth();
   const isAdmin = me?.roles.includes('ADMIN') ?? false;
 
+  // Bộ lọc ban đầu có thể do A-01 đặt qua query string, ví dụ khi bấm vào con số
+  // "tài khoản đang bị khóa" thì tới đây với ?status=LOCKED
+  const initial = useInitialFilter();
+
   const [draftQuery, setDraftQuery] = useState('');
   const [query, setQuery] = useState('');
-  const [role, setRole] = useState<UserRole | ''>('');
-  const [status, setStatus] = useState<UserStatus | ''>('');
+  const [role, setRole] = useState<UserRole | ''>(() =>
+    initial.oneOf('role', USER_ROLES),
+  );
+  const [status, setStatus] = useState<UserStatus | ''>(() =>
+    initial.oneOf('status', USER_STATUSES),
+  );
   const [page, setPage] = useState(1);
 
   const [flash, setFlash] = useState<string | null>(null);
@@ -120,12 +134,10 @@ export function AdminUsersView() {
 
   return (
     <AdminShell
-      code="A-02"
       title="Quản lý người dùng"
       subtitle="Khóa, mở khóa tài khoản và gửi link đặt lại mật khẩu."
       loading={loading}
       onReload={reload}
-      wide
       toolbar={
         <FilterBar>
           <form
@@ -299,7 +311,13 @@ function UserCard({
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="font-semibold text-gray-900">{row.fullName}</span>
+            {/* BR-13b · Admin xem được nội dung hồ sơ ở chế độ chỉ đọc */}
+            <Link
+              href={`/mentees/${row.id}`}
+              className="font-semibold text-gray-900 hover:text-neu-700 hover:underline"
+            >
+              {row.fullName}
+            </Link>
             {row.isSelf && <Badge tone="blue">Bạn</Badge>}
             {locked ? (
               <Badge tone="red">Đã bị khóa</Badge>
@@ -323,6 +341,20 @@ function UserCard({
           </p>
         </div>
       </div>
+
+      {/* BR-51 · Cảnh báo hủy muộn nhiều lần.
+          Chỉ thông tin, KHÔNG tự động xử phạt: ba lần hủy sát giờ có thể là ba
+          lần gặp chuyện thật, nên quyết định làm gì vẫn thuộc Quản trị viên.
+          Chỉ đếm hủy muộn — hủy sớm là việc bình thường của sắp xếp lịch. */}
+      {row.hasLateCancelWarning && (
+        <Alert tone="warning" className="mt-3">
+          <span className="font-medium">
+            Đã hủy sát giờ {row.lateCancelCount30d} lần trong 30 ngày gần nhất.
+          </span>{' '}
+          Bạn có thể xem chi tiết từng buổi ở màn hình Theo dõi buổi mentoring.
+          Hệ thống không tự xử lý — cảnh báo này chỉ để bạn nắm tình hình.
+        </Alert>
+      )}
 
       <AuditTrail
         action="Khóa"
@@ -365,7 +397,7 @@ function UserCard({
         <p className="mt-2.5 flex items-start gap-1.5 text-xs text-gray-500">
           <ShieldCheck className="mt-px size-3.5 shrink-0" aria-hidden />
           {row.isSelf
-            ? 'BR-10 · Bạn không thể tự khóa tài khoản của chính mình.'
+            ? 'Bạn không thể tự khóa tài khoản của chính mình.'
             : 'Không khóa được tài khoản Quản trị viên khác.'}
         </p>
       )}

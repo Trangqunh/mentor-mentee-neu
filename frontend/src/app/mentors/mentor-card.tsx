@@ -9,6 +9,10 @@ import {
 import type { MentorCard as MentorCardData } from '@/lib/api';
 
 export function MentorCard({ mentor }: { mentor: MentorCardData }) {
+  // API chỉ trả tối đa 3 lĩnh vực nhưng fieldCount là tổng thật, nên phần dư
+  // tính từ fieldCount mới đúng. Dùng max 0 để phòng dữ liệu cũ thiếu fieldCount.
+  const hiddenFieldCount = Math.max(0, mentor.fieldCount - mentor.fields.length);
+
   return (
     <Card className="flex h-full flex-col p-5 transition-shadow hover:shadow-md">
       <div className="flex items-start gap-3.5">
@@ -55,11 +59,14 @@ export function MentorCard({ mentor }: { mentor: MentorCardData }) {
 
       <div className="mt-3.5 flex flex-wrap gap-1.5">
         <Badge tone="blue">{MENTOR_TYPE_LABELS[mentor.mentorType]}</Badge>
-        {mentor.fields.slice(0, 2).map((f) => (
+        {mentor.fields.map((f) => (
           <Badge key={f.id}>{f.name}</Badge>
         ))}
-        {mentor.fields.length > 2 && (
-          <Badge>+{mentor.fields.length - 2}</Badge>
+        {hiddenFieldCount > 0 && (
+          <Badge>
+            +{hiddenFieldCount}
+            <span className="sr-only"> lĩnh vực khác</span>
+          </Badge>
         )}
       </div>
 

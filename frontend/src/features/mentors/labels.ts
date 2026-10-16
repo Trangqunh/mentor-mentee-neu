@@ -1,5 +1,12 @@
 import type { ExperienceType, MentorType } from '@/lib/api';
 
+/**
+ * BR-23 · Dưới ngưỡng này thì backend để `ratingAvg` là null và giao diện nói rõ
+ * là chưa công bố điểm. Khai ở đây để mọi câu chữ trên giao diện lấy cùng một số,
+ * khớp với `MIN_REVIEWS_TO_PUBLISH_RATING` bên backend.
+ */
+export const MIN_REVIEWS_TO_PUBLISH_RATING = 3;
+
 /** 5 nhóm Mentor (QĐ-07) */
 export const MENTOR_TYPE_LABELS: Record<MentorType, string> = {
   STUDENT: 'Sinh viên NEU',

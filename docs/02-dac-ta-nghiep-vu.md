@@ -4,7 +4,7 @@
 > nghiệp vụ** của khóa luận. Mọi con số và điều kiện trong hệ thống đều phải xuất hiện
 > ở mục 4 (Quy tắc nghiệp vụ) — khi lập trình, không được tự đặt ra con số mới.
 
-**Phiên bản:** 1.4 · **Ngày:** 12/08/2026 · **Phạm vi tham chiếu:** `01-pham-vi-du-an.md`
+**Phiên bản:** 1.20 · **Ngày:** 16/10/2026 · **Phạm vi tham chiếu:** `01-pham-vi-du-an.md`
 
 ---
 
@@ -55,6 +55,7 @@ ngữ cảnh "Tôi là Mentee / Tôi là Mentor", và các trang lịch hẹn đ
 | Mã | Use case | Tác nhân | Ưu tiên |
 |---|---|---|---|
 | UC-06 | Cập nhật hồ sơ Mentee | Mentee | MUST |
+| UC-06b | Xem hồ sơ một Mentee | Mentor (đã có buổi hẹn), Admin | MUST |
 | UC-07 | Cập nhật hồ sơ Mentor | Mentor | MUST |
 | UC-08 | Quản lý kinh nghiệm của Mentor | Mentor | MUST |
 | UC-09 | Quản lý chủ đề có thể hỗ trợ | Mentor | MUST |
@@ -101,8 +102,13 @@ ngữ cảnh "Tôi là Mentee / Tôi là Mentor", và các trang lịch hẹn đ
 | UC-30 | Quản lý đánh giá, ẩn / hiện | Admin | MUST |
 | UC-31 | Theo dõi buổi mentoring, hủy khi vi phạm | Admin | MUST |
 | UC-32 | Xem và đọc thông báo | Người dùng | MUST |
+| UC-33 | Xem bảng điều khiển quản trị (A-01) | Admin | MUST |
 
-**Tổng: 32 use case**, phủ trọn 16 nhóm chức năng MUST.
+**Tổng: 33 use case**, phủ trọn 16 nhóm chức năng MUST.
+
+UC-33 thêm ở bản 1.19. Trước đó A-01 là màn hình quản trị duy nhất không có use
+case nào — hệ quả của việc nó bị hoãn sang nhóm SHOULD ngay từ bản chốt đầu. Đây
+là use case **chỉ đọc** duy nhất của nhóm quản trị (BR-74c).
 
 Tám use case được đặc tả chi tiết ở mục 3 là những use case có luồng phức tạp
 hoặc nhiều ngoại lệ: **UC-01, UC-11, UC-14, UC-16, UC-17, UC-22, UC-24, UC-26+27**.
@@ -204,7 +210,9 @@ hoặc nhiều ngoại lệ: **UC-01, UC-11, UC-14, UC-16, UC-17, UC-22, UC-24, 
    *Gợi ý hiển thị cho mentor:* muốn có thời gian nghỉ giữa hai buổi thì khai hai khung
    rời nhau, ví dụ 19:00–19:45 và 20:00–20:45, thay vì một khung dài liên tục.
 4. **Cấu hình nhận lịch**:
-   - Thời lượng buổi: chọn **đúng một** mức trong 30 / 45 / 60 phút, áp dụng cho mọi buổi (BR-25)
+   - Thời lượng buổi: chọn **đúng một** mức, là bội số của 15 phút trong khoảng 30–120 phút, áp dụng cho mọi buổi (BR-25)
+   - Thời gian nghỉ giữa hai buổi: bội số của 5 phút, 0–30 phút, mặc định 0 (BR-26)
+   - Giao diện hiện ngay hệ quả khi đổi một trong hai mức trên: số buổi mỗi tuần sẽ thành bao nhiêu, và bao nhiêu khung giờ sẽ không còn đủ chỗ
    - Hình thức nhận: Online / Offline tại trường / Cả hai
    - Nếu nhận Online: nhập link họp mặc định (Google Meet, Zoom…) — bắt buộc (BR-32)
    - Nếu nhận Offline: nhập địa điểm mặc định, ví dụ "Sảnh nhà A2, NEU" — bắt buộc (BR-32)
@@ -218,7 +226,7 @@ hoặc nhiều ngoại lệ: **UC-01, UC-11, UC-14, UC-16, UC-17, UC-22, UC-24, 
 |---|---|---|
 | E1 | Hai khung giờ trong cùng ngày chồng nhau | Chặn lưu, tô đỏ khung bị chồng |
 | E2 | Khung giờ ngắn hơn thời lượng buổi đã chọn | Chặn lưu, nêu rõ khung phải dài tối thiểu bao nhiêu phút (BR-24) |
-| E3 | Chưa chọn thời lượng buổi | Chặn lưu, yêu cầu chọn một trong ba mức |
+| E3 | Chưa chọn thời lượng buổi, hoặc chọn mức không hợp lệ | Chặn lưu, nêu rõ thời lượng phải là bội số của 15 phút trong khoảng 30–120 phút (BR-25) |
 | E3b | Đổi thời lượng khi đã có buổi hẹn | Cho phép. Các buổi đã tạo **giữ nguyên** thời lượng cũ vì buổi hẹn lưu giờ bắt đầu và giờ kết thúc riêng. Thời lượng mới chỉ áp cho buổi đặt sau đó (BR-25) |
 | E3c | Đổi thời lượng khiến một khung giờ trở nên ngắn hơn thời lượng mới | Cho lưu, nhưng cảnh báo: "N khung giờ hiện không đủ dài cho buổi *X* phút và sẽ không sinh ra slot nào" |
 | E4 | Chọn nhận Online nhưng chưa có link họp | Chặn lưu |
@@ -354,34 +362,68 @@ hoặc nhiều ngoại lệ: **UC-01, UC-11, UC-14, UC-16, UC-17, UC-22, UC-24, 
 
 | | |
 |---|---|
-| **Tác nhân** | Mentee hoặc Mentor (bên nào cũng được) |
+| **Tác nhân** | Mentee (mọi trạng thái hủy được) hoặc Mentor (**chỉ** buổi đã xác nhận) |
 | **Mục tiêu** | Hủy buổi hẹn không thể tham gia |
-| **Tiền điều kiện** | Buổi hẹn ở trạng thái PENDING, CONFIRMED hoặc RESCHEDULE_PROPOSED; **còn ít nhất 24 giờ** trước giờ bắt đầu |
+| **Tiền điều kiện** | Buổi hẹn ở trạng thái PENDING hoặc CONFIRMED; **giờ bắt đầu chưa trôi qua**. Nếu người thực hiện là Mentor thì buổi **không được** ở PENDING — xem ngoại lệ E7 |
 | **Hậu điều kiện** | Buổi hẹn chuyển CANCELLED; khung giờ được trả về trống; bên còn lại được thông báo |
-| **Quy tắc liên quan** | BR-48, BR-49, BR-50, BR-51 |
+| **Quy tắc liên quan** | BR-48, BR-48b, BR-49, BR-50, BR-51, BR-56 |
+
+**Hai mức độ hủy.** Use case này có hai biến thể, phân biệt bằng thời điểm hủy so với
+giờ hẹn. Hệ thống tính sẵn ở backend và trả về trường `cancelKind` để giao diện không
+phải tự so giờ:
+
+| `cancelKind` | Điều kiện | Lý do tối thiểu | Ghi nhận |
+|---|---|---|---|
+| `EARLY` | Còn ≥ 24 giờ | 10 ký tự | Không ghi nhận gì thêm |
+| `LATE` | Còn dưới 24 giờ | 30 ký tự | Bật `is_late_cancel`, tính vào bộ đếm BR-51 |
+| `null` | Giờ hẹn đã trôi qua, hoặc buổi đã chốt | — | Không hủy được (xem E1, E2) |
+
+**Vì sao không chặn hủy muộn.** Bản đầu của BR-48 chặn hẳn việc hủy khi còn dưới
+24 giờ. Chặn không đạt được mục tiêu "để bên còn lại kịp sắp xếp lại": người có việc
+gấp vẫn không đến được, chỉ là bên còn lại **không được báo trước**. Quy định cũ biến
+một ca hủy muộn có thông báo thành một ca vắng mặt không thông báo — với bên còn lại
+thì tệ hơn, vì họ vẫn dành thời gian ra rồi ngồi chờ. Nó còn tạo ngõ cụt thật: mentee
+không có cách nào ghi nhận mentor vắng mặt (BR-54 chỉ cho mentor bấm), nên quá 48 giờ
+là J-04 tự cho buổi là hoàn thành và cộng vào số buổi của **cả hai** bên. Cách xử lý
+đúng với hành vi hủy sát giờ là **ghi nhận vào lịch sử**, không phải **chặn**.
 
 **Luồng chính**
 
-1. Người dùng mở buổi hẹn ở tab Chờ xác nhận hoặc Sắp tới, bấm **Hủy buổi hẹn**.
-2. Hệ thống hiện hộp thoại kèm cảnh báo: "Bên còn lại sẽ được thông báo. Bạn không thể
-   hoàn tác thao tác này." Yêu cầu nhập lý do, ít nhất 10 ký tự (BR-49).
+1. Người dùng mở buổi hẹn ở tab Chờ xác nhận hoặc Sắp tới. Nếu còn dưới 24 giờ, thẻ
+   buổi hẹn hiện sẵn chú thích "Còn dưới 24 giờ trước giờ hẹn. Bạn vẫn hủy được, nhưng
+   lượt hủy sẽ được ghi nhận là hủy sát giờ", và nút đổi chữ thành **Hủy sát giờ**.
+2. Người dùng bấm nút hủy. Hệ thống hiện hộp thoại, nội dung đổi theo mức độ:
+   - Hủy sớm: "Bên còn lại sẽ được thông báo. Bạn không thể hoàn tác thao tác này."
+     Yêu cầu lý do ít nhất 10 ký tự (BR-49).
+   - Hủy muộn: nêu rõ bên còn lại gần như không còn thời gian sắp xếp việc khác, khung
+     giờ khó có người đặt lại kịp (vì BR-28 chặn đặt mới dưới 12 giờ), lượt hủy được
+     ghi nhận là hủy sát giờ, và hủy muộn nhiều lần sẽ sinh cảnh báo cho Admin. Yêu
+     cầu lý do ít nhất 30 ký tự (BR-48b).
 3. Người dùng nhập lý do, xác nhận.
-4. Hệ thống chuyển trạng thái CANCELLED, ghi `cancelled_by`, `cancel_reason`,
-   `cancelled_at`; **trả khung giờ về trạng thái trống ngay** (BR-50).
-5. Sinh thông báo cho bên còn lại, nêu rõ ai hủy và lý do.
-6. Buổi hẹn chuyển sang tab **Đã qua** với nhãn "Đã hủy".
-7. Hệ thống tăng bộ đếm số lần hủy 30 ngày gần nhất của người hủy. Nếu đạt 3 lần,
-   sinh cảnh báo trong khu vực quản trị (BR-51).
+4. Hệ thống chuyển trạng thái CANCELLED, ghi `cancelled_by_user_id`, `cancelled_by_role`,
+   `cancel_reason`, `cancelled_at`, và `is_late_cancel`; **trả khung giờ về trạng thái
+   trống ngay** (BR-50).
+5. Sinh thông báo cho bên còn lại, nêu rõ ai hủy và lý do. Với hủy muộn, tiêu đề thông
+   báo là "Buổi mentoring đã bị hủy sát giờ" và nội dung ghi thêm "khi còn dưới 24 giờ
+   trước giờ hẹn" — người nhận cần nhận ra mức độ gấp ngay từ danh sách thông báo.
+6. Buổi hẹn chuyển sang tab **Đã qua** với nhãn "Đã hủy". Lượt hủy muộn có thêm nhãn
+   **"Hủy sát giờ"** cạnh lý do hủy.
+7. Bộ đếm BR-51 không phải duy trì riêng: `cancelled_by_user_id`, `cancelled_at` và
+   `is_late_cancel` đã lưu đủ để đếm bất cứ lúc nào, nên cảnh báo là một câu truy vấn ở
+   màn hình quản trị A-02. Đạt 3 lượt hủy muộn trong 30 ngày thì màn hình đó hiện cảnh
+   báo (BR-51).
 
 **Luồng ngoại lệ**
 
 | Mã | Tình huống | Xử lý |
 |---|---|---|
-| E1 | Còn dưới 24 giờ trước giờ hẹn | Vô hiệu hóa nút Hủy, hiện chú thích "Chỉ hủy được khi còn ít nhất 24 giờ. Vui lòng liên hệ trực tiếp với bên còn lại." |
-| E2 | Buổi đã COMPLETED / CANCELLED / EXPIRED | Không hiện nút Hủy |
-| E3 | Hai bên cùng bấm hủy gần như đồng thời | Người bấm sau nhận thông báo "Buổi hẹn đã được hủy", làm mới màn hình |
+| E1 | Giờ hẹn đã trôi qua nhưng buổi vẫn PENDING / CONFIRMED | Không hiện nút Hủy. Hiện chú thích "Giờ hẹn đã trôi qua nên không hủy được nữa", kèm chỉ đường theo vai: Mentor thì đánh dấu hoàn thành hoặc vắng mặt, Mentee thì chờ Mentor chốt kết quả. Nút vắng mặt không giải thích được gì nên phải nói ra |
+| E2 | Buổi đã COMPLETED / CANCELLED / EXPIRED / NO_SHOW | Không hiện nút Hủy, không hiện chú thích |
+| E3 | Hai bên cùng bấm hủy gần như đồng thời | Điều kiện trạng thái nằm trong câu ghi nên chỉ một lượt khớp. Người bấm sau nhận 409 "Buổi hẹn này vừa được hủy hoặc vừa đổi trạng thái", giao diện đóng hộp thoại và nạp lại |
 | E4 | Người dùng muốn **đổi giờ** | Hệ thống **không hỗ trợ đổi giờ trực tiếp** (BR-56). Hộp thoại hủy gợi ý: "Muốn đổi giờ? Hãy hủy buổi này rồi đặt lại giờ mới." |
-| E5 | Admin hủy do vi phạm | Đi qua UC-31, không áp điều kiện 24 giờ, ghi rõ người hủy là Admin |
+| E5 | Hủy muộn mà lý do dưới 30 ký tự | Trả 400, nêu rõ ngưỡng và vì sao cần dài hơn. Giao diện kiểm trước bằng đúng con số đó nên không có cảnh nút bấm được rồi server từ chối |
+| E6 | Admin hủy do vi phạm | Đi qua UC-31, không áp điều kiện nào về thời gian (kể cả khi giờ hẹn đã trôi qua), ghi rõ người hủy là Admin, và **không** bật `is_late_cancel` (BR-48b, BR-72) |
+| E7 | **Mentor** bấm hủy một buổi còn **PENDING** | Không hiện nút Hủy (`canCancel = false`). Gọi thẳng API thì nhận 400 kèm câu chỉ đường sang "Không nhận". Mentor chưa xác nhận nên không có thỏa thuận nào để phá; dùng Hủy sẽ gửi Mentee thông báo sai (N-05 thay vì N-03), ghi buổi vào CANCELLED thay vì REJECTED, và nếu còn dưới 24 giờ thì Mentor bị một vết hủy muộn theo BR-51 cho việc từ chối một buổi họ chưa từng nhận (BR-44, xem nhật ký bản 1.15) |
 
 ---
 
@@ -443,6 +485,12 @@ hoặc nhiều ngoại lệ: **UC-01, UC-11, UC-14, UC-16, UC-17, UC-22, UC-24, 
    - [ ] Khai ít nhất 1 chủ đề có thể hỗ trợ
 3. Dòng nào chưa đạt thì hiện nút "Bổ sung ngay" dẫn thẳng tới đúng phần cần sửa
    trong trang hồ sơ.
+3b. **Đường về phải có.** Trang hồ sơ Mentor cũng hiện checklist này, và khi đủ cả
+   7 điều kiện thì hiện nút **"Tiếp tục gửi đơn đăng ký"** dẫn trở lại trang đăng ký.
+   Thiếu nút đó thì luồng thành một chiều: người dùng được dẫn sang trang hồ sơ để
+   khai, khai xong thì không có cách nào biết phải quay lại đâu — xem nhật ký bản 1.16.
+   Nội dung nút đổi theo trạng thái hồ sơ: `DRAFT` thì mời gửi đơn, `PENDING` thì chỉ
+   cho xem trạng thái đơn (không mời gửi lại), `ACTIVE` thì không còn việc gì ở đây.
 4. Khi đủ toàn bộ điều kiện, nút Gửi đơn được mở. Mentee nhập thêm phần
    "Lý do muốn trở thành Mentor" và gửi.
 5. Hệ thống tạo đơn ở trạng thái PENDING, **lưu bản chụp hồ sơ dạng JSON** tại thời
@@ -459,7 +507,7 @@ hoặc nhiều ngoại lệ: **UC-01, UC-11, UC-14, UC-16, UC-17, UC-22, UC-24, 
      ghi `approved_at` và `reviewed_by` (BR-68). Thông báo cho người dùng kèm hướng dẫn
      bước tiếp theo là thiết lập lịch rảnh.
    - **Từ chối** → nhập lý do bắt buộc, đơn chuyển REJECTED (BR-67). Thông báo cho
-     người dùng kèm lý do và mốc thời gian được nộp lại.
+     người dùng kèm lý do và mốc thời gian được nộp lại (24 giờ sau, **kèm giờ**).
 
 **Luồng ngoại lệ**
 
@@ -468,7 +516,7 @@ hoặc nhiều ngoại lệ: **UC-01, UC-11, UC-14, UC-16, UC-17, UC-22, UC-24, 
 | E1 | Hồ sơ chưa đủ điều kiện | Nút Gửi đơn bị vô hiệu hóa; checklist chỉ rõ thiếu gì |
 | E2 | Đã có đơn PENDING | Không cho gửi đơn mới (BR-64) |
 | E3 | Đã là Mentor | Ẩn hoàn toàn chức năng đăng ký (BR-69) |
-| E4 | Bị từ chối và muốn nộp lại ngay | Chặn, nêu rõ ngày được nộp lại — sau 7 ngày kể từ khi bị từ chối (BR-67) |
+| E4 | Bị từ chối và muốn nộp lại ngay | Chặn, nêu rõ **mốc kèm giờ** được nộp lại — 24 giờ kể từ thời điểm xét (BR-67) |
 | E5 | Người dùng sửa hồ sơ sau khi gửi đơn | Admin vẫn xem bản chụp lúc gửi; giao diện hiện chú thích "Hồ sơ đã được cập nhật sau khi gửi đơn" kèm liên kết xem hồ sơ hiện tại |
 | E6 | Tài khoản bị khóa khi đơn đang chờ | Đơn tự chuyển sang REJECTED với lý do hệ thống |
 
@@ -503,6 +551,7 @@ hoặc nhiều ngoại lệ: **UC-01, UC-11, UC-14, UC-16, UC-17, UC-22, UC-24, 
 | BR-11 | Ảnh đại diện **không bắt buộc** — không có ảnh thì hệ thống hiện chữ cái đầu của tên. Nếu tải lên: tối đa **2 MB**, định dạng **jpg / png / webp**, kiểm định dạng bằng chữ ký nhị phân của tệp chứ không tin phần mở rộng hay `Content-Type` do client khai. Lưu trên đĩa của máy chạy backend (QĐ-16), DB chỉ giữ đường dẫn. Người dùng đổi hoặc xóa ảnh được bất cứ lúc nào; đổi ảnh thì tệp cũ bị xóa để không tích rác |
 | BR-12 | Giới thiệu bản thân: Mentee tối đa 1000 ký tự, Mentor tối đa 2000 ký tự |
 | BR-13 | Khóa và chuyên ngành của Mentee **không bắt buộc** và **không được xác thực** (theo QĐ-08) |
+| BR-13b | Hồ sơ Mentee **không công khai** — khác hồ sơ Mentor. Chỉ hai nhóm xem được: **Mentor đã có buổi hẹn** với Mentee đó (tính từ trạng thái Chờ xác nhận, và vẫn tính cả khi buổi đã bị hủy hay từ chối), và **Admin** ở chế độ chỉ đọc. Phạm vi trả về gồm cả **email** để hai bên liên lạc trực tiếp được khi có việc gấp; **không** trả về mức hoàn thiện hồ sơ vì đó là lời nhắc dành riêng cho chính chủ |
 | BR-14 | Hồ sơ đủ điều kiện gửi đơn làm Mentor phải có đồng thời: **loại mentor**, **tiêu đề nghề nghiệp**, **giới thiệu ≥ 100 ký tự**, **≥ 1 kinh nghiệm**, **≥ 1 lĩnh vực mentoring**, **≥ 1 kỹ năng**, **≥ 1 chủ đề có thể hỗ trợ**. *Ảnh đại diện đã được bỏ khỏi danh sách này — xem nhật ký thay đổi bản 1.4.* |
 | BR-15 | Mỗi kinh nghiệm phải có ngày bắt đầu ≤ ngày kết thúc; để trống ngày kết thúc nghĩa là "đang làm/đang học" |
 | BR-16 | Mỗi mentor khai tối đa 10 chủ đề có thể hỗ trợ |
@@ -530,9 +579,9 @@ hoặc nhiều ngoại lệ: **UC-01, UC-11, UC-14, UC-16, UC-17, UC-22, UC-24, 
 | Mã | Quy tắc |
 |---|---|
 | BR-24 | Mỗi khung giờ rảnh phải dài **tối thiểu bằng thời lượng buổi** mà mentor đã chọn. Các khung trong cùng một ngày trong tuần không được chồng lấn |
-| BR-25 | Mentor chọn **đúng một** thời lượng cố định trong 30 / 45 / 60 phút, áp dụng cho mọi buổi của mình. Mentee không chọn thời lượng. Khi mentor đổi thời lượng, các buổi hẹn đã tạo giữ nguyên giờ bắt đầu và giờ kết thúc cũ; thời lượng mới chỉ áp cho buổi đặt sau đó |
-| BR-26 | **Không có thời gian nghỉ tự động giữa hai buổi.** Mentor muốn nghỉ thì tự khai các khung giờ rời nhau |
-| BR-27 | Một khung giờ được chia thành **các ô liên tiếp, không chồng lấn**, mỗi ô dài đúng bằng thời lượng buổi. Phần dư cuối khung không đủ một ô thì bỏ. Không có bước trượt |
+| BR-25 | Mentor chọn **đúng một** thời lượng cố định, áp dụng cho mọi buổi của mình. Thời lượng phải là **bội số của 15 phút, trong khoảng 30–120 phút** (7 mức: 30, 45, 60, 75, 90, 105, 120) — xem nhật ký thay đổi bản 1.13. Mentee không chọn thời lượng. Khi mentor đổi thời lượng, các buổi hẹn đã tạo giữ nguyên giờ bắt đầu và giờ kết thúc cũ; thời lượng mới chỉ áp cho buổi đặt sau đó |
+| BR-26 | Mentor **tự chọn** thời gian nghỉ giữa hai buổi liền nhau: bội số của 5 phút, trong khoảng 0–30 phút. **Mặc định 0** = các buổi kề sát nhau. Khoảng nghỉ chỉ ảnh hưởng tới các mốc giờ hệ thống mở ra, **không** ảnh hưởng độ dài buổi; buổi cuối trong mỗi khung **không** cần khoảng nghỉ theo sau. Đổi khoảng nghỉ không làm thay đổi các buổi đã đặt. Trước bản 1.14 hệ thống không có tham số này và Mentor phải tự khai các khung giờ rời nhau — cách đó vẫn làm được |
+| BR-27 | Một khung giờ được chia thành **các ô không chồng lấn**, mỗi ô dài đúng bằng thời lượng buổi, cách nhau đúng bằng khoảng nghỉ (BR-26). Phần dư cuối khung không đủ một ô thì bỏ. Không có bước trượt |
 | BR-28 | Chỉ được đặt buổi cách thời điểm hiện tại tối thiểu **12 giờ** |
 | BR-29 | Chỉ hiện lịch trống trong **4 tuần (28 ngày)** kể từ hôm nay |
 | BR-30 | Ngoại lệ nghỉ khai theo một ngày hoặc một khoảng ngày; toàn bộ khung giờ trong phạm vi đó bị vô hiệu |
@@ -572,10 +621,11 @@ hoặc nhiều ngoại lệ: **UC-01, UC-11, UC-14, UC-16, UC-17, UC-22, UC-24, 
 
 | Mã | Quy tắc |
 |---|---|
-| BR-48 | Chỉ hủy được khi buổi ở PENDING, CONFIRMED hoặc RESCHEDULE_PROPOSED **và** còn tối thiểu 24 giờ trước giờ bắt đầu |
-| BR-49 | Hủy bắt buộc nêu lý do tối thiểu 10 ký tự; lưu lại người hủy và thời điểm hủy |
+| BR-48 | Hủy được khi buổi ở PENDING hoặc CONFIRMED **và** giờ bắt đầu chưa trôi qua. Mốc 24 giờ trước giờ hẹn **không còn chặn** việc hủy, nó chỉ phân loại thành hủy sớm (còn ≥ 24 giờ) và hủy muộn (còn dưới 24 giờ) — xem BR-48b và nhật ký thay đổi bản 1.11. **Riêng Mentor không hủy được buổi còn PENDING**: họ chưa xác nhận nên không có thỏa thuận nào để phá, hành động đúng là "Không nhận" theo BR-44 (xem nhật ký bản 1.15) |
+| BR-48b | **Hủy muộn** (còn dưới 24 giờ trước giờ hẹn) vẫn được phép, nhưng: lý do tối thiểu **30 ký tự** thay vì 10; thông báo gửi bên còn lại nêu rõ là hủy sát giờ; cờ `is_late_cancel` được bật và lượt hủy được tính vào bộ đếm cảnh báo của BR-51. Lệnh hủy của Admin (BR-70, BR-72) **không** tính là hủy muộn vì đó là thao tác quản trị, không phải hành vi của hai bên |
+| BR-49 | Hủy bắt buộc nêu lý do tối thiểu 10 ký tự (30 với hủy muộn, BR-48b); lưu lại người hủy và thời điểm hủy |
 | BR-50 | Hủy làm khung giờ được trả về trạng thái trống ngay lập tức |
-| BR-51 | Hệ thống đếm số lần hủy trong 30 ngày gần nhất của mỗi người. Đạt 3 lần thì sinh cảnh báo trong khu vực quản trị (không tự động xử phạt) |
+| BR-51 | Hệ thống đếm số lần hủy **muộn** trong 30 ngày gần nhất của mỗi người. Đạt 3 lần thì sinh cảnh báo trong khu vực quản trị (không tự động xử phạt). Hủy sớm **không** tính vào bộ đếm này vì đó là việc bình thường của sắp xếp lịch |
 | BR-52 | Chỉ mentor được đánh dấu buổi hoàn thành, và chỉ sau giờ kết thúc |
 | BR-53 | Sau **48 giờ** kể từ giờ kết thúc mà buổi vẫn ở CONFIRMED thì hệ thống tự chuyển sang COMPLETED |
 | BR-54 | Trong 48 giờ đó, mentor có thể đánh dấu NO_SHOW kèm lý do. Buổi NO_SHOW **không được đánh giá** và **không tính** vào số buổi hoàn thành |
@@ -601,7 +651,7 @@ hoặc nhiều ngoại lệ: **UC-01, UC-11, UC-14, UC-16, UC-17, UC-22, UC-24, 
 | BR-64 | Mỗi người dùng chỉ có tối đa một đơn ở trạng thái PENDING tại một thời điểm |
 | BR-65 | Chỉ gửi được đơn khi hồ sơ thỏa toàn bộ BR-14 |
 | BR-66 | Đơn lưu bản chụp hồ sơ dạng JSON tại thời điểm gửi. Admin xét dựa trên bản chụp này |
-| BR-67 | Từ chối bắt buộc nêu lý do. Người bị từ chối được nộp lại sau **7 ngày** |
+| BR-67 | Từ chối bắt buộc nêu lý do. Người bị từ chối được nộp lại sau **24 giờ** kể từ thời điểm xét, không phải sau 7 ngày như bản đầu — xem nhật ký bản 1.17. **Vì sao có mốc chờ:** BR-64 đã chặn hai đơn cùng chờ xét, nhưng không có mốc này thì người bị từ chối nộp lại được ngay giây sau với hồ sơ y nguyên, và Admin rơi vào vòng xét đi xét lại cùng một hồ sơ. **Vì sao là 24 giờ:** đủ để chặn nộp lại máy móc, nhưng không phạt người thật sự bổ sung hồ sơ — lý do từ chối là bắt buộc và Admin được yêu cầu nêu cụ thể cần sửa gì, nên chặn họ một tuần là đi ngược chính mục đích đó. Mốc lưu và hiển thị **kèm giờ**, không chỉ ngày |
 | BR-68 | Duyệt đơn → cấp vai trò MENTOR, tạo hồ sơ mentor ở trạng thái ACTIVE, ghi người duyệt và thời điểm duyệt |
 | BR-69 | Người đã có vai trò MENTOR không gửi đơn nữa; chức năng bị ẩn hoàn toàn |
 
@@ -614,6 +664,8 @@ hoặc nhiều ngoại lệ: **UC-01, UC-11, UC-14, UC-16, UC-17, UC-22, UC-24, 
 | BR-72 | Admin hủy buổi hẹn: bắt buộc nêu lý do, không áp điều kiện 24 giờ, thông báo cho cả hai bên |
 | BR-73 | Admin **không** sửa nội dung hồ sơ người dùng, **không** sửa nội dung nhận xét, **không** xem hoặc đổi mật khẩu người dùng (theo QĐ-12) |
 | BR-74 | Mọi hành động đổi trạng thái của Admin đều lưu: người thực hiện, thời điểm, lý do |
+| BR-74b | **Lý do phải đến được người bị áp dụng.** Mentor bị tạm ngưng hoặc bị thu hồi vai trò đọc được lý do và thời điểm ngay trên hồ sơ Mentor của mình; người bị khóa tài khoản đọc được lý do trong thông báo lúc đăng nhập. **Không kèm tên Quản trị viên** đã thao tác — với người bị áp dụng thì bên ra quyết định là Quản trị viên của hệ thống, không phải một cá nhân; tên vẫn lưu đầy đủ và vẫn hiện ở A-03 để truy vết nội bộ. Lý do chỉ hiện ở trạng thái còn hiệu lực (SUSPENDED, REVOKED, LOCKED), không hiện lại sau khi đã được kích hoạt lại hay mở khóa |
+| BR-74c | **A-01 chỉ đọc.** Bảng điều khiển không có hành động nào; mỗi con số dẫn sang màn hình chuyên trách, kèm bộ lọc đặt sẵn trong query string. Tham số trong đường dẫn phải trùng tên bộ lọc mà màn hình đích đọc, và màn hình đích phải đối chiếu giá trị với danh sách cho phép trước khi dùng |
 
 ### 4.12 Thông báo và quy ước chung
 
@@ -668,18 +720,12 @@ gộp thành một vòng đời duy nhất.
                     │           ║  Đã hết hạn ║
                     │           ╚════════════╝
                     │
-                    │   ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐
-                    │     RESCHEDULE_PROPOSED · ĐÃ CẮT 16/08
-                    │   │ Không còn đường chuyển nào tới đây. │
-                    │     Giá trị vẫn nằm trong enum của
-                    │   │ database, nhưng không bản ghi nào   │
-                    │     dùng tới. Xem nhật ký thay đổi 1.6.
-                    │   └ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
-                    │
                     │                    ╔═══════════╗
                     ├───────────────────►║ CANCELLED ║
                     │  một bên hủy       ║  Đã hủy   ║
-                    │  (UC-22, còn ≥24h) ╚═══════════╝
+                    │  (UC-22, bất kỳ    ╚═══════════╝
+                    │   lúc nào trước giờ hẹn; dưới
+                    │   24h là hủy muộn — BR-48b)
                     │  hoặc Admin hủy (UC-31)
                     │  hoặc tài khoản bị khóa (BR-70)
                     │
@@ -711,16 +757,18 @@ gộp thành một vòng đời duy nhất.
 | PENDING | CONFIRMED | Mentor | Có link họp hoặc địa điểm (BR-47) |
 | PENDING | REJECTED | Mentor | Có lý do ≥ 10 ký tự (BR-44) |
 | PENDING | EXPIRED | Hệ thống | Quá 72h, hoặc còn 2h trước giờ hẹn (BR-45) |
-| ~~PENDING~~ | ~~RESCHEDULE_PROPOSED~~ | — | **ĐÃ CẮT (16/08)** — không còn đường chuyển nào tới trạng thái này |
-| PENDING | CANCELLED | Mentee | Còn ≥ 24h (BR-48) |
-| ~~RESCHEDULE_PROPOSED~~ | ~~CONFIRMED~~ | — | **ĐÃ CẮT (16/08)** |
-| ~~RESCHEDULE_PROPOSED~~ | ~~CANCELLED~~ | — | **ĐÃ CẮT (16/08)** |
-| CONFIRMED | CANCELLED | Mentee / Mentor / Admin | Còn ≥ 24h; Admin không bị điều kiện này (BR-48, BR-72) |
+| PENDING | CANCELLED | **Chỉ Mentee** | Rút lại yêu cầu của chính mình. Giờ hẹn chưa trôi qua; dưới 24h là hủy muộn (BR-48, BR-48b). **Mentor không hủy** yêu cầu chưa xác nhận — họ dùng "Không nhận" (BR-44) |
+| CONFIRMED | CANCELLED | Mentee / Mentor / Admin | Giờ hẹn chưa trôi qua; dưới 24h là hủy muộn. Admin không bị điều kiện nào về thời gian và không bị tính là hủy muộn (BR-48, BR-48b, BR-72) |
 | CONFIRMED | COMPLETED | Mentor / Hệ thống | Sau giờ kết thúc; hoặc tự động sau 48h (BR-52, BR-53) |
 | CONFIRMED | NO_SHOW | Mentor | Trong 48h sau giờ kết thúc, có lý do (BR-54) |
 
 **Trạng thái cuối (không chuyển tiếp được nữa):** REJECTED, EXPIRED, CANCELLED,
 COMPLETED, NO_SHOW.
+
+Máy trạng thái này có **đúng 7 trạng thái**. Trạng thái thứ tám `RESCHEDULE_PROPOSED`
+cùng ba đường chuyển của nó đã cắt ở bản 1.6; giá trị enum và bốn cột `proposal_*`
+còn nằm lại trong database đến bản 1.18 thì bị xóa hẳn, nên từ đây sơ đồ trên và
+cấu trúc dữ liệu khớp nhau hoàn toàn.
 
 **Ánh xạ sang 4 tab của trang "Lịch hẹn của tôi"**
 
@@ -757,7 +805,7 @@ Mentor.
  ║ APPROVED ║ ║ REJECTED ║
  ╚═════╤════╝ ╚═════╤════╝
        │            │
-       │            └─► sau 7 ngày được gửi đơn mới (BR-67)
+       │            └─► sau 24 giờ được gửi đơn mới (BR-67)
        ▼
  cấp vai trò MENTOR
  + tạo mentor_profile ở trạng thái ACTIVE
@@ -810,7 +858,7 @@ thái đầu nằm hoàn toàn trước thời điểm được duyệt.
 
 Chú ý: khi Admin từ chối đơn, hồ sơ quay về `DRAFT` chứ không có trạng thái `REJECTED`.
 Kết quả xét đơn được ghi ở `mentor_applications`, tách khỏi trạng thái hồ sơ. Nhờ vậy người
-dùng bổ sung hồ sơ và nộp lại sau 7 ngày mà không cần thao tác đặc biệt nào (BR-67).
+dùng bổ sung hồ sơ và nộp lại sau 24 giờ mà không cần thao tác đặc biệt nào (BR-67).
 
 ### 5.4 Tài khoản người dùng (`users.status`)
 
@@ -845,11 +893,12 @@ và mentor sửa lịch rảnh thì kết quả cập nhật ngay mà không ph�
 HÀM chiaSlot(mentorId, tuNgay, denNgay, menteeId):
 
   # 1. Nạp dữ liệu — 4 truy vấn
-  thoiLuong  ← thời lượng cố định của mentor            # 30 / 45 / 60  (BR-25)
+  thoiLuong  ← thời lượng cố định của mentor      # bội số của 15, 30…120  (BR-25)
+  khoangNghi ← thời gian nghỉ giữa hai buổi       # bội số của 5, 0…30, mặc định 0 (BR-26)
   khungGio   ← các khung giờ rảnh lặp theo tuần của mentor
   ngayNghi   ← các ngày nghỉ của mentor trong phạm vi              # BR-30
-  daDat      ← các buổi PENDING / CONFIRMED / RESCHEDULE_PROPOSED
-               của mentor trong phạm vi
+  daDat      ← các buổi PENDING / CONFIRMED của mentor trong phạm vi
+               # đúng hai trạng thái mà BR-37 coi là đang chiếm giờ
   dangGiu    ← các lượt giữ chỗ của mentor CÓ expires_at > hiện_tại
                VÀ mentee_id ≠ menteeId                             # BR-36, BR-36c
 
@@ -870,9 +919,9 @@ HÀM chiaSlot(mentorId, tuNgay, denNgay, menteeId):
           batDau  ← ghép(ngay, khung.gioBatDau)    # giờ Việt Nam → đổi sang UTC
           ketThuc ← ghép(ngay, khung.gioKetThuc)
 
-          # 4. Chia khung thành các ô liên tiếp                     # BR-27
+          # 4. Chia khung thành các ô, cách nhau khoangNghi     # BR-26, BR-27
           t ← batDau
-          TRONG KHI t + thoiLuong ≤ ketThuc:
+          TRONG KHI t + thoiLuong ≤ ketThuc:        # ← điều kiện dừng KHÔNG cộng khoangNghi
 
               slot ← { batDau: t, ketThuc: t + thoiLuong }
 
@@ -880,13 +929,20 @@ HÀM chiaSlot(mentorId, tuNgay, denNgay, menteeId):
                           VÀ  (KHÔNG có khoảng nào trong daDat trùng giờ với slot)
 
               ketQua.thêm(slot)
-              t ← t + thoiLuong          # ô kế tiếp, không chồng lấn
+              t ← t + thoiLuong + khoangNghi        # ← bước nhảy CÓ cộng khoangNghi
 
   TRẢ VỀ ketQua gom nhóm theo ngày
 ```
 
 Toàn bộ thuật toán là **hai vòng lặp lồng nhau và một phép so sánh**. Không có bước trượt,
 không có nới rộng khoảng bận, không có phép trừ khoảng thời gian.
+
+Chú ý sự **bất đối xứng có chủ đích** giữa điều kiện dừng và bước nhảy ở vòng trong: điều
+kiện dừng chỉ xét `thoiLuong`, còn bước nhảy cộng thêm `khoangNghi`. Buổi cuối trong khung
+không cần khoảng nghỉ theo sau vì không có buổi nào tiếp theo; nếu điều kiện dừng cũng cộng
+`khoangNghi` thì buổi cuối sẽ bị loại oan. Ví dụ khung 19:00–21:30, buổi 45 phút, nghỉ 15
+phút: kết quả đúng là 19:00 và 20:00 (hai buổi), buổi 20:00 kết thúc lúc 20:45 và vẫn vừa
+khung dù phần còn lại không đủ cho một buổi nữa.
 
 Chú ý điều kiện `mentee_id ≠ menteeId` khi nạp `dangGiu`: nếu thiếu, mentee quay lại bước
 chọn giờ sẽ thấy **chính slot mình đang giữ** bị gạch mờ (BR-36c). Đây là lỗi rất dễ mắc.
@@ -926,7 +982,7 @@ ALTER TABLE mentoring_sessions
   EXCLUDE USING gist (
     mentor_id WITH =,
     tstzrange(start_at, end_at) WITH &&
-  ) WHERE (status IN ('PENDING','CONFIRMED','RESCHEDULE_PROPOSED'));
+  ) WHERE (status IN ('PENDING','CONFIRMED'));
 
 -- Một mentee cũng không thể có hai buổi chồng giờ
 ALTER TABLE mentoring_sessions
@@ -934,7 +990,7 @@ ALTER TABLE mentoring_sessions
   EXCLUDE USING gist (
     mentee_id WITH =,
     tstzrange(start_at, end_at) WITH &&
-  ) WHERE (status IN ('PENDING','CONFIRMED','RESCHEDULE_PROPOSED'));
+  ) WHERE (status IN ('PENDING','CONFIRMED'));
 ```
 
 Khi ràng buộc này bị vi phạm, PostgreSQL trả về mã lỗi `23P01` (exclusion violation).
@@ -995,11 +1051,13 @@ Ký hiệu: **X** = được phép · **X\*** = chỉ với dữ liệu của ch
 | Xem danh sách và chi tiết mentor | X | X | X | X |
 | Xem đánh giá công khai của mentor | X | X | X | X |
 | Sửa hồ sơ của mình | – | X\* | X\* | X\* |
-| Xem hồ sơ mentee | – | X\* | X\* (chỉ mentee đã đặt lịch với mình) | X (chỉ đọc) |
+| Xem hồ sơ mentee | – | X\* | X (chỉ mentee đã đặt lịch với mình, kèm email — BR-13b) | X (mọi mentee, chỉ đọc) |
 | Thiết lập lịch rảnh | – | – | X\* | – |
 | Đặt lịch mentoring | – | X | X (với mentor khác) | – |
 | Xác nhận / từ chối yêu cầu | – | – | X\* | – |
-| Hủy buổi hẹn | – | X\* | X\* | X (mọi buổi, BR-72) |
+| Hủy buổi **chờ xác nhận** | – | X\* (rút lại yêu cầu) | **–** (dùng "Không nhận", BR-44) | X (mọi buổi, BR-72) |
+| Hủy buổi **đã xác nhận**, sớm (còn ≥ 24 giờ) | – | X\* | X\* | X |
+| Hủy buổi **đã xác nhận**, muộn (dưới 24 giờ) | – | X\* (ghi nhận, BR-48b) | X\* (ghi nhận, BR-48b) | X (không bị ghi nhận) |
 | Đánh dấu hoàn thành / vắng mặt | – | – | X\* | – |
 | Đánh giá mentor | – | X\* | X\* | – |
 | Ghi chú riêng sau buổi | – | – | X\* | – |
@@ -1010,15 +1068,23 @@ Ký hiệu: **X** = được phép · **X\*** = chỉ với dữ liệu của ch
 | Ẩn / hiện đánh giá | – | – | – | X |
 | Xem mọi buổi mentoring của hệ thống | – | – | – | X |
 | Quản lý danh mục | – | – | – | X |
+| Xem bảng điều khiển quản trị (A-01) | – | – | – | X |
 | Sửa nội dung hồ sơ người khác | – | – | – | **–** (QĐ-12) |
 | Sửa nội dung nhận xét đánh giá | – | – | – | **–** (QĐ-12) |
 | Xem hoặc đổi mật khẩu người khác | – | – | – | **–** (QĐ-12) |
 | Tạo hoặc sửa giờ buổi hẹn hộ người dùng | – | – | – | **–** (QĐ-12) |
 
-Ba dòng cuối là **quyết định thiết kế có chủ đích**, không phải thiếu sót. Cần nêu
-rõ trong báo cáo: Admin giữ vai trò kiểm duyệt và giám sát, không phải người nhập
+**Bốn dòng cuối** là **quyết định thiết kế có chủ đích**, không phải thiếu sót. Cần
+nêu rõ trong báo cáo: Admin giữ vai trò kiểm duyệt và giám sát, không phải người nhập
 liệu hộ người dùng; nhờ vậy dữ liệu do người dùng tạo luôn giữ được tính xác thực
 và tính quy trách nhiệm.
+
+Nguyên tắc đó có một **điều kiện đi kèm**, và đó là chỗ dễ bỏ sót nhất: nó chỉ đứng
+vững khi người bị áp dụng biết mình bị gì và vì sao. "Admin không sửa hồ sơ của bạn,
+Admin tạm ngưng kèm lý do để bạn tự sửa" là một câu trả lời tốt cho hội đồng — nhưng
+chỉ khi nửa sau thật sự xảy ra. Nếu Mentor bị tạm ngưng chỉ thấy hồ sơ biến khỏi tìm
+kiếm mà không nhận được lý do nào, thì trên thực tế hệ thống vừa kiểm duyệt họ **mà
+không cho họ đường sửa** — tệ hơn cả việc Admin sửa hộ. Yêu cầu này là **BR-74b**.
 
 ---
 
@@ -1032,7 +1098,7 @@ Bảy mốc thông báo in-app theo BR-75. Cột Email chỉ có dấu ở hai v
 | N-02 | Yêu cầu được xác nhận | Mentee | X | – | Chi tiết buổi hẹn |
 | N-03 | Yêu cầu bị từ chối (kèm lý do) | Mentee | X | – | Trang tìm kiếm mentor |
 | ~~N-04~~ | ~~Mentor đề xuất giờ khác~~ | – | – | – | **ĐÃ CẮT (16/08)** |
-| N-05 | Buổi hẹn bị hủy (nêu ai hủy, lý do) | Bên còn lại | X | – | Chi tiết buổi hẹn |
+| N-05 | Buổi hẹn bị hủy (nêu ai hủy, lý do). Hủy muộn thì tiêu đề ghi rõ "bị hủy sát giờ" và nội dung ghi thêm "khi còn dưới 24 giờ trước giờ hẹn" (BR-48b) | Bên còn lại | X | – | Chi tiết buổi hẹn |
 | N-06 | Buổi hẹn đã hoàn thành | Mentee (kèm nhắc đánh giá) và Mentor | X | – | Form đánh giá |
 | N-07 | Đơn làm mentor được duyệt / bị từ chối | Người gửi đơn | X | – | Trang lịch rảnh hoặc trang hồ sơ |
 | — | Xác thực tài khoản | Người mới đăng ký | – | X | Trang xác thực |
@@ -1069,6 +1135,16 @@ tiến trình bất kỳ lúc nào.
 
 | Ngày | Phiên bản | Thay đổi |
 |---|---|---|
+| 16/10/2026 | 1.20 | **Khu vực quản trị có cột danh mục bên trái thay cho lưới thẻ ở trang mở đầu.** Cách cũ: `/admin` là một lưới sáu thẻ, bấm một thẻ là đi hẳn sang màn hình đó, và muốn sang màn hình khác thì phải bấm liên kết "← Khu vực quản trị" để quay về lưới rồi chọn lại. Mỗi lần đổi màn hình mất **hai lần bấm**, và trong suốt lúc làm việc Quản trị viên không thấy mình đang ở đâu trong bảy màn hình — điều này rõ nhất khi xử lý một việc cần nhiều màn hình, ví dụ đọc một đơn ở A-04 rồi tra lịch sử người gửi ở A-02. Nay có `app/admin/layout.tsx` dựng cột danh mục luôn hiện, **nhóm theo chủ đề** (bảng điều khiển · người dùng và Mentor · hoạt động và nội dung · hệ thống) chứ không theo tần suất dùng như lưới thẻ cũ: lưới thẻ là trang người dùng chỉ ghé qua nên xếp theo tần suất là hợp, còn cột danh mục thì được tra nhiều lần trong một buổi làm việc nên thứ tự ổn định và đoán được quan trọng hơn — nhóm theo chủ đề cũng giữ được mã A-xx tăng dần. **Màn hình hẹp** dùng dải cuộn ngang đặt trên phần nội dung, không dùng ngăn kéo trượt ra: không cần state, không cần bẫy tiêu điểm hay xử lý phím Esc, và quan trọng hơn là cả bảy mục vẫn hiện ra nên người dùng không phải mở gì mới biết có những màn hình nào. **Dọn theo ba chỗ trùng lặp mà layout làm lộ ra:** (1) phép kiểm vai trò Quản trị viên từng bị khai lại ở **bảy chỗ** — trong `AdminShell` dùng chung cho năm màn hình, cộng hai bản viết tay ở `/admin` và ở màn hình duyệt đơn — nay gom về một `AdminGuard` duy nhất của layout, và `RequireAuth` cũng chuyển lên layout thay vì lặp ở bảy trang; thứ tự hai lớp có ý nghĩa, `RequireAuth` phải chạy trước để khách **chưa đăng nhập** được mời đăng nhập kèm đường về thay vì nhận câu "bạn không có quyền". (2) Màn hình A-04 trước đây **không dùng `AdminShell`** mà tự viết lại tiêu đề, nút Làm mới, khối đang tải và khối rỗng — nay dùng chung, ba tab trạng thái đơn đặt vào khe `toolbar`. (3) Prop `wide` của `AdminShell` bỏ hẳn: ba màn hình từng đặt nó rộng `max-w-5xl` còn ba màn hình kia `max-w-3xl`, khác biệt này là ngẫu nhiên lịch sử chứ không có lý do nào, và chiều rộng nay do layout quyết nên cả bảy bằng nhau. **Kèm theo: gỡ mọi mã tra chéo khỏi giao diện.** Các mã A-xx, BR-xx, QĐ-xx trước đây hiện ngay trên màn hình — huy hiệu "A-01" cạnh tiêu đề mỗi màn hình quản trị và dưới từng mục trong cột danh mục, nhãn "BR-14" cạnh tiêu đề checklist điều kiện gửi đơn, và mã nằm lẫn trong câu ở 11 chỗ khác ("BR-72 · Admin hủy được không cần điều kiện còn 24 giờ", "nhãn đã bị ẩn (BR-61)", "xác thực email trước khi đặt lịch (BR-33)"…). Đó là **mã dành cho người viết báo cáo**, giúp tra chéo giữa code và tài liệu; với Quản trị viên hay sinh viên dùng hệ thống thì nó là chữ lạ chiếm chỗ ở vị trí dễ thấy nhất, và còn gợi ý sai rằng người dùng cần biết những mã đó. Mã vẫn giữ nguyên trong **chú thích đầu mỗi tệp**, nơi người đọc code thật sự cần — nên không mất khả năng tra chéo. Prop `code` của `AdminShell` và trường `code` trong định nghĩa cột danh mục bỏ hẳn luôn để không có đường nào hiện lại. Trang `/admin` cũng bỏ đoạn nhắc nguyên tắc QĐ-12 ("Quản trị viên có quyền trên trạng thái, không có quyền trên nội dung…"): nguyên tắc đó là một **quyết định thiết kế cần nêu trong báo cáo**, không phải lời hướng dẫn cho người đang dùng — người vào màn hình này cần biết có việc gì phải xử lý, chứ không cần đọc lại triết lý phân quyền mỗi lần mở. Nguyên tắc vẫn nằm ở QĐ-12 và BR-73 trong tài liệu, và vẫn thể hiện qua chính việc giao diện không có nút nào sửa nội dung của người khác. Trang `/admin` nay chỉ còn tiêu đề, một dòng mô tả, và phần số liệu. Không đổi quy tắc nghiệp vụ nào, không đụng backend |
+| 16/10/2026 | 1.19 | **Lý do của hành động quản trị nay đến được người bị áp dụng (BR-74b mới), và làm bù màn hình A-01.** Hai việc trong cùng một bản vì việc thứ hai là nơi hiển thị tự nhiên của việc thứ nhất. **(1) Lỗ hổng trong chính lập luận của QĐ-12.** `admin-mentors.service.ts` lưu `status_reason` đầy đủ theo BR-74 và trả nó về trong API quản trị, nhưng `profiles/mentor-profile.service.ts` chỉ select `status` — nên Mentor bị tạm ngưng thấy hồ sơ mình chuyển sang "Tạm ngưng" và **không có đường nào biết vì sao**, hồ sơ cứ thế biến khỏi tìm kiếm. Việc khóa tài khoản thì làm đúng từ đầu (`auth.service.ts` ghép `locked_reason` vào thông báo lúc đăng nhập); tạm ngưng và thu hồi vai trò Mentor bị bỏ sót. Đây không phải lỗi nhỏ về giao diện mà là chỗ **phá lập luận bảo vệ của cả nguyên tắc QĐ-12**: câu trả lời "Admin không sửa hồ sơ của bạn, Admin tạm ngưng kèm lý do để bạn tự sửa" chỉ vững khi nửa sau thật sự xảy ra — nếu không thì hệ thống vừa kiểm duyệt một người **mà không cho họ đường sửa**, tệ hơn cả việc Admin sửa hộ. Nay hồ sơ Mentor của chính chủ trả về `statusReason` và `statusChangedAt`, **chỉ ở hai trạng thái SUSPENDED và REVOKED**: ở ACTIVE thì `status_reason` chứa câu cố định do hệ thống sinh lúc kích hoạt lại ("Được Quản trị viên kích hoạt lại.") nên hiện lên chỉ là nhiễu, còn DRAFT và PENDING thì chưa từng có hành động quản trị nào. **Không trả tên Quản trị viên** dù dữ liệu có sẵn: với người bị áp dụng thì bên ra quyết định là Quản trị viên của hệ thống chứ không phải một cá nhân, chỉ tên ra chỉ mời gọi va chạm cá nhân mà không giúp họ sửa được gì — tên vẫn lưu đủ và vẫn hiện ở A-03 để truy vết nội bộ. Giao diện `/mentor/profile` thêm khối cảnh báo nêu lý do, thời điểm, và **hướng xử lý khác nhau theo hai trạng thái**: tạm ngưng thì nhắc rõ buổi đã xác nhận vẫn phải tham gia (BR-71) và còn đường kích hoạt lại, còn thu hồi là trạng thái cuối nên nói thẳng là không quay lại được thay vì khuyên sửa hồ sơ vô ích. **(2) A-01 làm bù.** Năm màn hình quản trị còn lại đều là nơi XỬ LÝ việc, không màn hình nào cho biết CÓ việc — muốn biết có đơn nào đang chờ xét thì phải mở lần lượt từng màn hình. Rõ nhất là **cảnh báo hủy muộn của BR-51**: quy tắc đã cài đúng từ bản 1.11 nhưng chỉ hiện thành một cái cờ trên từng dòng của danh sách A-02, nghĩa là Quản trị viên chỉ thấy nếu tình cờ lật đúng tới trang có người đó — một quy tắc cảnh báo mà không ai nhìn thấy thì chưa hoàn thành việc của nó. `GET /admin/dashboard` trả ba phần: 5 nhóm việc đang chờ kèm mốc chờ lâu nhất, danh sách cảnh báo BR-51, và số liệu hiện trạng. Màn hình **chỉ đọc** (BR-74c), mỗi con số dẫn sang màn hình chuyên trách. Hai điểm cài đặt có chủ đích: buổi PENDING **đã quá giờ hẹn không tính** vào việc cần làm, vì không ai làm gì với nó được nữa và J-04 sẽ chuyển sang EXPIRED theo BR-45 — tính vào thì con số chỉ tăng dần, không bao giờ về 0 và mất hẳn nghĩa "việc cần làm"; ngưỡng và cửa sổ của BR-51 dùng chung hằng số với A-02 thay vì khai lại, vì khai lại thì sớm muộn hai màn hình đếm theo hai cửa sổ khác nhau. **Phát hiện kèm theo khi làm phần dẫn link:** không màn hình quản trị nào đọc query string, nên đường dẫn kèm bộ lọc sẽ bị bỏ qua âm thầm — trang vẫn mở ra bình thường nên lỗi này rất khó thấy bằng mắt. Thêm hook `useInitialFilter` đọc giá trị bộ lọc ban đầu từ URL, **có đối chiếu danh sách giá trị cho phép** (không kiểm thì `?status=abc` được gửi thẳng xuống API rồi trả lỗi 400 cho một đường dẫn người dùng chỉ gõ sai), gắn vào A-02, A-03, A-05, A-06. A-04 không cần vì nó chia theo tab và tab đầu đã là "Chờ xét" — nên đường dẫn tới nó **cố ý không kèm tham số** thay vì kèm một tham số màn hình đó không đọc. Script mới `smoke-dashboard.js` (52 phép thử): mọi con số của API đều đối chiếu với một câu SQL viết độc lập, và có một ca tạm ngưng Mentor rồi kích hoạt lại ngay để khẳng định cả vòng của mục (1) lẫn việc A-01 tính số liệu tại thời điểm gọi |
+| 16/10/2026 | 1.18 | **Xóa hẳn tàn dư của "Đề xuất giờ khác" khỏi cấu trúc dữ liệu, và kéo ba chỗ code lệch đặc tả về đúng.** Phát hiện khi soát lại bản thảo báo cáo khóa luận so với hệ thống. **(1) `RESCHEDULE_PROPOSED` và bốn cột `proposal_*`:** nghiệp vụ này cắt từ bản 1.6, khi đó phần dữ liệu được giữ nguyên với lý do "không phải viết migration chỉ để xóa nó". Lý do đó đúng ở thời điểm ấy nhưng đã hết giá trị: mục 5.1 nói buổi mentoring có **7** trạng thái, trong khi enum có **8** — nên sơ đồ quan hệ thực thể sinh từ schema sẽ hiện ra một trạng thái không có đường chuyển nào dẫn tới, đúng chỗ chương 3 của báo cáo phải vẽ. Kèm theo đó là bốn cột chỉ-NULL mà người đọc schema không có cách nào biết là đã chết, và index `idx_sessions_proposal_expiry` phục vụ J-03 (cũng đã cắt) vẫn phải cập nhật mỗi lần ghi vào bảng. Migration `20261016120000_drop_reschedule_proposed` xóa cả ba, cộng giá trị enum của N-04 trong `NotificationType`. PostgreSQL không có lệnh xóa một giá trị khỏi enum nên phải dựng lại kiểu; hai ràng buộc EXCLUDE của BR-37 và hai index có điều kiện của J-02, J-04 được bỏ rồi tạo lại nguyên trạng, chỉ danh sách trạng thái "đang chiếm giờ" bớt một giá trị. Migration **mở đầu bằng phép kiểm chặn**: nếu còn bản ghi nào mang giá trị sắp xóa thì dừng hẳn kèm thông báo, thay vì âm thầm đổi trạng thái một buổi hẹn thật. **(2) BR-80 bị vi phạm ở ba danh sách:** quy tắc ghi "mọi danh sách phân trang 20 bản ghi" nhưng lịch hẹn, đơn đăng ký và đánh giá công khai đang trả 10 — ba hằng số đặt rời nhau, không chỗ nào ghi lý do dùng số khác. Đưa cả ba về 20 và gắn nhãn BR-80 vào chú thích để lần sau sửa thì thấy ngay là có quy tắc chung. Ca kiểm thử trong `smoke-mentors.js` khẳng định hành vi cũ được sửa theo. **(3) Mốc nộp lại đơn hiện thiếu giờ ở màn hình A-04:** bản 1.17 quyết định mốc này phải hiện kèm giờ ở "cả thông báo lẫn giao diện", trang `/become-mentor` làm đúng nhưng màn hình duyệt đơn của Admin vẫn dùng hàm chỉ định dạng ngày. Cùng với đó, chú thích của cột `can_reapply_at` trong `schema.prisma` vẫn ghi "+ 7 ngày" — con số đã đổi ba tiếng trước đó ở cùng một ngày |
+| 16/10/2026 | 1.17 | **BR-67 giảm mốc nộp lại đơn từ 7 ngày xuống 24 giờ, và lần đầu ghi lý do cho mốc này.** Con số 7 ngày của bản đầu xuất hiện ở 10 chỗ trong code và tài liệu nhưng **không chỗ nào giải thích vì sao là 7** — cùng loại với ba mức thời lượng 30/45/60 và mốc 12 giờ của BR-28. **Vấn đề của 7 ngày:** nó phạt cả người hợp tác. Lý do từ chối là bắt buộc, và hộp thoại còn yêu cầu Admin *"nêu cụ thể cần bổ sung gì để lần sau họ làm đúng"* — tức là hệ thống mong người ta sửa rồi quay lại, xong lại chặn họ một tuần. Người sửa xong trong mười lăm phút bị đối xử y như người không sửa gì. Hai nửa của cùng một câu thông báo chống nhau. **Vẫn giữ mốc chờ, chỉ giảm độ dài:** BR-64 đã chặn hai đơn cùng chờ xét, nhưng không có mốc chờ thì người bị từ chối nộp lại được ngay giây sau với hồ sơ y nguyên, Admin rơi vào vòng xét lại cùng một hồ sơ, và việc nộp lại liên tục thành cách gây áp lực lên người xét. 24 giờ giữ được mục tiêu đó mà không làm người thật sự bổ sung hồ sơ bỏ cuộc. **Đổi đơn vị từ ngày sang giờ**, và mốc nay hiển thị **kèm giờ** ở cả thông báo lẫn giao diện: ở mức 7 ngày thì sai số một ngày không ai để ý, nhưng ở mức 24 giờ thì người bị từ chối lúc 20:00 đọc "nộp lại từ ngày mai" rồi thử lúc 8 giờ sáng sẽ bị chặn mà không hiểu vì sao — sai số một ngày bằng đúng một nửa quy định. Ca kiểm thử trong `smoke-application.js` sửa theo: đo bằng giờ thay vì ngày, và thêm phép kiểm thông báo phải chứa cả giờ lẫn ngày. **Hướng phát triển đã nêu nhưng chưa làm:** hệ thống đã lưu `profileSnapshot` (BR-66) và đã tính được cờ hồ sơ đổi sau khi gửi đơn, nên quy tắc đúng bản chất hơn sẽ là *cho nộp lại ngay khi hồ sơ đã thực sự thay đổi, chưa sửa gì thì mới phải chờ* — chặn đúng cái cần chặn mà không phạt ai |
+| 16/10/2026 | 1.16 | **UC-26 bổ sung bước 3b: đường về từ trang hồ sơ Mentor sang trang gửi đơn.** Luồng đăng ký đang là **một chiều**: trang `/become-mentor` dẫn người dùng sang `/mentor/profile` để khai hồ sơ (bước 3), nhưng khai xong thì không có gì dẫn ngược lại. Người dùng phải tự đoán là mình cần quay về trang cũ. **Tệ hơn**, chỗ đó còn in ra một câu còn sót từ lúc đang phát triển: *"Chức năng gửi đơn sẽ có ở tuần 3 theo kế hoạch"* — chức năng đã làm xong từ M-14, nên câu này vừa sai vừa làm người dùng tin rằng không có cách nào gửi đơn. Nay thay bằng nút "Tiếp tục gửi đơn đăng ký", và nội dung đổi theo trạng thái hồ sơ để không nhắc sai: `DRAFT` mời gửi đơn, `PENDING` chỉ cho xem trạng thái (đã gửi rồi thì không mời gửi lại), còn lại thì chỉ xác nhận hồ sơ đang hiển thị với Mentee. **Rà cùng loại lỗi:** quét toàn bộ giao diện tìm chữ còn sót kiểu "sẽ có ở", "bản sau", "sắp có" — phát hiện thêm một chỗ ở trang hồ sơ Mentee ghi *"Ảnh đại diện sẽ bổ sung trong bản sau"*, trong khi ô đổi ảnh nằm ngay phía trên cùng trang đó (BR-11 đã cài xong). Cả hai đều thuộc cùng một loại rủi ro với dòng gợi ý "Em gửi trước CV cho anh xem nhé" đã sửa trước đó: giao diện nói về một trạng thái không còn đúng với hệ thống |
+| 15/10/2026 | 1.15 | **Mentor không còn hủy được buổi đang chờ xác nhận — sửa một chỗ code lệch đặc tả từ đầu.** Giao diện Mentor hiện **ba** nút trên một yêu cầu PENDING: Xác nhận, Không nhận, và Hủy buổi hẹn. Nút thứ ba không nên có. **Nguồn gốc:** bảng chuyển trạng thái ở mục 5.1 từ bản 1.0 ghi `PENDING → CANCELLED` chỉ do **Mentee**, nhưng hàm `canCancel` trong code không nhận tham số vai trò nào — nó chỉ xét trạng thái và thời gian, nên Mentor cũng hủy được. Code và đặc tả lệch nhau ngay từ đầu. Tệ hơn, ở bản 1.11 dòng đó bị sửa thành "Mentee / Mentor" cho khớp code, tức là đặc tả bị uốn theo lỗi thay vì lỗi được phát hiện. Nay sửa đúng chiều: code chặn, đặc tả trả về "chỉ Mentee". **Vì sao Hủy sai với buổi PENDING:** (1) hủy là phá một thỏa thuận đã có, mà Mentor chưa đồng ý gì nên không có gì để phá; (2) Mentee nhận thông báo sai — "Buổi mentoring đã bị hủy" (N-05) thay vì "Yêu cầu bị từ chối" (N-03), mà chỉ N-03 dẫn về trang tìm Mentor, đúng việc Mentee cần làm tiếp; (3) buổi rơi vào CANCELLED thay vì REJECTED, làm lẫn số liệu; (4) **nặng nhất** — yêu cầu còn dưới 24 giờ (vẫn tồn tại vì BR-45 chỉ cho hết hạn khi còn 2 giờ) mà Mentor bấm Hủy thì bị ghi là hủy muộn và tính vào bộ đếm cảnh báo BR-51, tức là Mentor nhận một vết cho việc từ chối một buổi họ chưa từng nhận. `cancelKind` nay nhận thêm tham số vai; **Mentee vẫn hủy được yêu cầu PENDING của mình** vì đó là rút lại đề nghị của chính họ. Giao diện không phải sửa gì: nút Hủy đã luôn dựa vào `canCancel` do backend tính. Ma trận phân quyền ở mục 7 tách dòng "Hủy buổi hẹn" thành ba dòng theo trạng thái để không còn chỗ hiểu nhầm. Thêm ngoại lệ E7 vào UC-22 |
+| 15/10/2026 | 1.14 | **BR-26 viết lại: thêm thời gian nghỉ giữa hai buổi, do Mentor tự chọn.** Bản cũ ghi "không có thời gian nghỉ tự động giữa hai buổi" và Mentor muốn nghỉ thì phải tự khai các khung giờ rời nhau. Cách đó vẫn làm được nhưng tốn công: muốn ba buổi 60 phút cách nhau 15 phút thì phải khai ba khung riêng thay vì một khung dài. Nay có tham số `bufferMinutes`: bội số của 5 phút, 0–30. **Vì sao là tùy chọn, mặc định 0, chứ không áp cứng toàn hệ thống:** (1) nhu cầu hai hình thức khác nhau rõ rệt — giảng viên gặp sinh viên tại trường cần thời gian di chuyển, Mentor online liên tục có thể không cần phút nào; (2) áp cứng sẽ **giảm số buổi của cả những Mentor không muốn nghỉ**, một khung 19:00–22:00 với buổi 60 phút đang cho 3 buổi sẽ tụt còn 2; (3) mặc định 0 nghĩa là dữ liệu hiện có không đổi hành vi, không Mentor nào thức dậy thấy lịch của mình tự ngắn đi. Trần 30 phút có chủ đích: cần nghỉ dài hơn thế thì đó không còn là khoảng đệm giữa hai buổi mà là hai khoảng rảnh riêng, khai thành hai khung giờ rời nhau sẽ diễn đạt đúng ý hơn. **Điểm cài đặt tinh tế nhất:** bước nhảy khi sinh slot là *thời lượng + khoảng nghỉ*, nhưng điều kiện dừng vẫn chỉ xét *thời lượng* — buổi cuối trong khung **không** cần khoảng nghỉ theo sau, vì không có buổi nào tiếp theo. Nếu điều kiện dừng cũng cộng khoảng nghỉ thì buổi cuối bị loại oan; có một ca kiểm thử riêng cho đúng chỗ này. Khoảng nghỉ **chỉ** ảnh hưởng việc sinh slot, không ảnh hưởng buổi hẹn: buổi vẫn dài đúng `duration_minutes`, nên ràng buộc chống trùng giờ không phải đổi và các buổi đã đặt giữ nguyên giờ (BR-32b). BR-27 sửa theo. Migration `20261015150000_session_buffer` thêm cột kèm `CHECK` bội số của 5 trong 0–30 |
+| 13/10/2026 | 1.13 | **BR-25 nới thời lượng buổi: thay danh sách bằng quy tắc.** Bản cũ chỉ cho ba mức 30 / 45 / 60 phút. Ba con số đó là lựa chọn ban đầu của đề tài, không xuất phát từ ràng buộc nghiệp vụ nào, mà lại chặn những nhu cầu hợp lý — buổi 90 phút để review CV kỹ, hay 120 phút cho một phiên luyện phỏng vấn đầy đủ. Nay quy tắc là **bội số của 15 phút, trong khoảng 30–120** (7 mức). Cách này nới phạm vi mà vẫn giữ hai thứ quan trọng: các mức vẫn rời rạc nên giao diện hiện được thành danh sách chọn, và điều kiện vẫn khai được thành một `CHECK` ở tầng database. Trần 120 phút có chủ đích: buổi dài hơn hai tiếng thì nên tách thành hai buổi. Migration `20261013120000_flexible_session_duration` thay hai ràng buộc `CHECK` — phải sửa ở **cả hai bảng** `mentor_profiles` và `mentoring_sessions`, vì buổi hẹn lưu thời lượng riêng chứ không tham chiếu cấu hình hiện tại của Mentor (BR-32b); thiếu bảng thứ hai thì Mentor đặt được 90 phút nhưng Mentee không đặt lịch nổi. Dữ liệu đang có toàn 30/45/60 nên đều thỏa, không cần chuyển đổi. **Hai ca kiểm thử khẳng định hành vi cũ đã được viết lại**: `verify-constraints.js` trước đây dùng 90 phút làm ví dụ "bị chặn", nay đổi sang 50 phút (không phải bội số) và 150 phút (vượt trần), cộng thêm một ca mới khẳng định 90 phút **được phép** — thêm cả hàm `expectOk` cho việc đó, vì không có ca thuận thì một ràng buộc viết quá chặt vẫn xanh hết bảng kiểm. `smoke-availability.js` cũng từng xếp 90 vào nhóm bị từ chối. **Kèm theo (phương án A): giao diện nói rõ cách khung giờ được chia.** Câu "hệ thống tự chia khung giờ thành các buổi" là chỗ khó hình dung nhất của UC-14 — Mentor nhập 19:00–22:00 mà không biết sẽ ra mấy buổi, và nhất là không biết phần dư cuối khung bị bỏ. Nay có hai khối xem trước: một hiện **ngay lúc đang nhập** khung giờ (sẽ thành mấy buổi, giờ bắt đầu từng buổi, và nếu có phần dư thì nêu đúng số phút kèm gợi ý sửa giờ kết thúc), một hiện **trước khi lưu** thời lượng mới (số buổi mỗi tuần sẽ thành bao nhiêu, bao nhiêu khung sẽ không còn đủ dài). Cả hai tính tại máy bằng đúng quy tắc backend dùng, nên bỏ được vòng thử–lưu–xóa–khai lại |
+| 13/10/2026 | 1.12 | **Cài bổ sung quyền xem hồ sơ Mentee — thêm UC-06b và BR-13b.** Ma trận phân quyền ở mục 7 từ bản 1.0 đã ghi Mentor xem được hồ sơ Mentee đã đặt lịch với mình, và Admin xem được ở chế độ chỉ đọc. Nhưng khi rà lại mã nguồn thì **không có endpoint nào** làm việc đó: `GET /me/profile` lấy mã người dùng từ token nên chỉ chính chủ xem được, và không có `GET /mentees/:id` hay `GET /admin/users/:id`. Đây là lỗi thiếu sót, không phải quyết định thiết kế — nếu là chủ đích thì dòng đó đã nằm trong nhóm bốn dòng cuối của ma trận cùng với các việc Admin không được làm theo QĐ-12. Nguyên nhân bỏ sót: mục 3 chỉ đặc tả chi tiết các use case trọng tâm, nên việc xem hồ sơ Mentee không có màn hình nào để tra khi lập trình. **Hệ quả của lỗi này không nhỏ:** bốn trường `bio`, `goals`, `interests`, `skills` mà Mentee khai trở thành dữ liệu chỉ ghi không ai đọc, trong khi trang hồ sơ lại có thanh phần trăm hoàn thiện thúc người dùng điền cho đủ — hệ thống khuyến khích khai dữ liệu mà không ai xem được, kể cả Mentor đang phải quyết định có nhận buổi hẹn hay không. Nay thêm `GET /mentees/:id` với hai nhóm được xem như BR-13b. **Hai quyết định kèm theo:** (1) Mentor xem được **từ khi buổi còn ở trạng thái Chờ xác nhận**, vì đó chính là lúc họ cần thông tin để quyết định nhận hay từ chối, chứ không phải sau khi đã nhận; (2) phạm vi trả về **có email của Mentee**, để lấp chỗ trống mà bản 1.11 đã nêu — hệ thống vẫn khuyên "liên hệ trực tiếp với bên còn lại" khi có việc gấp sát giờ mà trước đó không cho kênh nào. Email đi theo cùng một quy tắc truy cập với hồ sơ: thấy hồ sơ là thấy email, không tách thành hai mốc. Mức hoàn thiện hồ sơ và trạng thái xác thực email **không** trả ra cho người xem. Giao diện: thêm trang `/mentees/[id]`, nối link từ tên Mentee trên thẻ buổi hẹn (vai Mentor), từ danh sách người dùng A-02 và từ danh sách buổi mentoring A-06 |
+| 10/10/2026 | 1.11 | **Mốc 24 giờ của BR-48 thôi chặn việc hủy, chuyển thành mốc phân loại. Thêm BR-48b "hủy muộn".** Bản cũ chặn hẳn việc hủy khi còn dưới 24 giờ, lý do là "để bên còn lại kịp sắp xếp lại". Lý do đúng nhưng cách làm không đạt được nó: chặn nút Hủy không làm người có việc gấp đến được buổi hẹn, nó chỉ làm bên còn lại **không được báo trước** — tức là biến một ca hủy muộn có thông báo thành một ca vắng mặt không thông báo, mà với bên còn lại thì cái sau tệ hơn vì họ vẫn dành thời gian ra rồi ngồi chờ. Quy định cũ còn tạo ngõ cụt thật: Mentee không có cách nào ghi nhận Mentor vắng mặt (BR-54 chỉ cho Mentor bấm), nên quá 48 giờ là J-04 tự cho buổi là COMPLETED và BR-55 cộng số buổi cho **cả hai** bên — Mentor được cộng một buổi họ không tham gia. Nay BR-48 tách thành hai việc đúng theo bản chất: hủy sớm (≥ 24 giờ) là chuyện bình thường, hủy muộn (dưới 24 giờ) vẫn cho nhưng bắt lý do 30 ký tự, nói rõ trong thông báo gửi bên kia, và bật cờ `is_late_cancel`. Mục tiêu "giữ cho người ta không hủy bừa" vẫn đạt, nhưng bằng cách ghi vào lịch sử chứ không bằng cách dồn người dùng vào chỗ buộc phải im lặng. **BR-51 sửa theo:** chỉ đếm hủy muộn, vì đếm cả hủy sớm thì người hủy trước cả tuần cũng bị gắn cảnh báo như người bỏ buổi trước hai tiếng. **UC-22 viết lại** (tiền điều kiện, bảng hai mức độ, luồng chính, và ngoại lệ E1–E6). Ngoại lệ E1 cũ ("vô hiệu hóa nút Hủy khi còn dưới 24 giờ") không còn tồn tại; E1 mới dành cho trường hợp giờ hẹn đã trôi qua, và lần này giao diện **có** hiện chú thích — trước đây nút chỉ biến mất không giải thích gì, nên người dùng không phân biệt được "mình không được hủy" với "hệ thống không có chức năng hủy". Migration `20261010090000_late_cancellation` thêm cột `is_late_cancel` và index có điều kiện cho bộ đếm BR-51 |
 | 25/08/2026 | 1.10 | **N-01 và N-05 dẫn tới chi tiết buổi hẹn thay vì dẫn tới một tab.** Bản 1.0 ghi N-01 dẫn tới "Tab Chờ xác nhận" và N-05 dẫn tới "Tab Đã qua". Khi lập trình M-16 mới thấy điều đó bắt người dùng tự đi tìm lại đúng buổi hẹn trong một danh sách, trong khi thông báo đã biết chính xác buổi nào. Nay cả hai lưu `link_url = /me/sessions/<id>`. Các mốc khác giữ nguyên; riêng N-03 vẫn dẫn về `/mentors` vì buổi hẹn bị từ chối thì việc cần làm tiếp là tìm Mentor khác, không phải xem lại yêu cầu đã trượt |
 | 20/08/2026 | 1.9 | **UC-26 bước 5 bỏ việc sinh thông báo cho Admin khi có đơn mới.** Cùng lý do như thay đổi 1.8: mục 8 là chỗ đặc tả thông báo, mà ma trận ở mục 8 không có mốc nào cho việc này, và `NotificationType` cũng không có giá trị tương ứng — thêm thì phải viết một migration chỉ để đổi enum. Admin biết có đơn mới qua số đơn chờ hiện ngay trên tab "Chờ xét" của màn hình A-04, cập nhật mỗi lần mở màn hình. Đây là kênh đáng tin hơn thông báo: đơn chờ vẫn đếm đúng dù Admin đã đọc thông báo rồi bỏ qua |
 | 18/08/2026 | 1.8 | **UC-24 bước 7 bỏ việc sinh thông báo cho Mentor khi Mentee gửi đánh giá.** Bước 7 của UC-24 ghi "Sinh thông báo cho mentor", nhưng ghi chú ở cuối mục 8 lại nói rõ điều ngược lại: "việc mentee gửi đánh giá không thông báo cho mentor ngay mà gộp vào N-06". Hai chỗ tự mâu thuẫn. Chọn theo mục 8 vì đó là chỗ đặc tả thông báo, và vì `NotificationType` không có giá trị nào cho việc này — thêm thì phải viết một migration chỉ để đổi enum. Mentor vẫn biết buổi đã xong qua N-06, còn nội dung đánh giá thì đọc ở trang chi tiết buổi hẹn |

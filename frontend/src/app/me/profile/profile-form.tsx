@@ -187,10 +187,12 @@ export function ProfileForm() {
               style={{ width: `${profile.completeness}%` }}
             />
           </div>
+          {/* Câu cũ ở đây ghi "Ảnh đại diện sẽ bổ sung trong bản sau" — chữ
+              còn sót từ lúc chưa làm chức năng tải ảnh, mà ô đổi ảnh thì nằm
+              ngay phía trên cùng trang này. */}
           {profile.completeness < 100 && (
             <p className="mt-2 text-xs text-gray-500">
-              Hồ sơ đầy đủ giúp Mentor dễ nhận lời hơn. Ảnh đại diện sẽ bổ sung
-              trong bản sau.
+              Hồ sơ đầy đủ giúp Mentor hiểu bạn cần gì và dễ nhận lời hơn.
             </p>
           )}
         </div>
