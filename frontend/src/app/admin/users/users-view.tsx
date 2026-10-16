@@ -140,8 +140,13 @@ export function AdminUsersView() {
       onReload={reload}
       toolbar={
         <FilterBar>
+          {/* `items-end` căn nút Tìm theo đáy ô nhập bên cạnh, thay cho cách cũ
+              là đặt `mt-7` trên nút để tự đẩy qua chiều cao nhãn. Con số đó chỉ
+              đúng khi nhãn vừa một dòng, nên nhãn gãy dòng là nút lệch ngay —
+              màn hình Quản lý Mentor đã gặp đúng lỗi này. Nhãn ở đây đang ngắn
+              nên chưa lộ, nhưng cùng một lỗi. */}
           <form
-            className="flex flex-1 gap-2"
+            className="flex flex-1 items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               refilter(() => setQuery(draftQuery.trim()));
@@ -159,7 +164,7 @@ export function AdminUsersView() {
                 )}
               </Field>
             </div>
-            <Button type="submit" variant="outline" className="mt-7 shrink-0">
+            <Button type="submit" variant="outline" className="shrink-0">
               <Search className="size-4" aria-hidden />
               Tìm
             </Button>

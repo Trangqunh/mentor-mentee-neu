@@ -159,8 +159,18 @@ export function AdminMentorsView() {
       onReload={reload}
       toolbar={
         <FilterBar>
+          {/* `items-end` căn nút Tìm theo ĐÁY của hàng, tức đáy ô nhập bên
+              cạnh. Trước đây nút dùng `mt-7` để tự đẩy mình xuống cho qua chiều
+              cao của nhãn, nhưng con số đó chỉ đúng khi nhãn vừa một dòng —
+              cột này bị bóp hẹp vì có ba bộ lọc bên cạnh nên nhãn gãy hai dòng
+              và nút cao hơn ô nhập. Để flexbox tự căn thì nhãn dài bao nhiêu
+              dòng cũng không còn ảnh hưởng.
+
+              `FilterBar` đã có `sm:items-end` nhưng nó chỉ căn các con trực tiếp
+              của nó, tức căn cả thẻ form này như một khối; bên trong form là một
+              ngữ cảnh flex riêng nên phải đặt lại. */}
           <form
-            className="flex flex-1 gap-2"
+            className="flex flex-1 items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               refilter(() => setQuery(draftQuery.trim()));
@@ -178,7 +188,7 @@ export function AdminMentorsView() {
                 )}
               </Field>
             </div>
-            <Button type="submit" variant="outline" className="mt-7 shrink-0">
+            <Button type="submit" variant="outline" className="shrink-0">
               <Search className="size-4" aria-hidden />
               Tìm
             </Button>
